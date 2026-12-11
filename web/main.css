@@ -11,9 +11,9 @@
 	--accent-soft: light-dark(#8f4f000f, #8f4f000f);
 	--selection-bg: light-dark(#bf6f004f, #8f4f004f);
 	--accent: #8f4f00;
-	--accent-hover: #cf6f00;
+	--accent-hover: #af5f00;
 	--on-accent: #ffffff;
-	--link: light-dark(#8f4f00, #ffaf4f);
+	--link: light-dark(#8f4f00, #ff9f2f);
 	--green: light-dark(#2f6f2f, #4f8f4f);
 	--amber: light-dark(#8f4f00, #8f4f00);
 	--red: light-dark(#8f2f2f, #cf4f4f);
