@@ -1,23 +1,23 @@
 :root {
-	--bg: light-dark(#fffdfb, #181818);
-	--surface: light-dark(#f8f6f4, #202020);
-	--surface-2: light-dark(#efedeb, #282828);
-	--surface-3: light-dark(#e8e6e4, #303030);
-	--border: light-dark(#bfbdbb, #383838);
-	--border-strong: light-dark(#9f9d9b, #4a4a4a);
-	--text: light-dark(#181818, #efefef);
-	--muted: light-dark(#484848, #bfbfbf);
-	--faint: light-dark(#707070, #808080);
-	--accent-soft: light-dark(#8f4f000f, #8f4f000f);
-	--selection-bg: light-dark(#bf6f004f, #8f4f004f);
-	--accent: #8f4f00;
-	--accent-hover: #af5f00;
+	--bg: light-dark(#ffffff, #0f0f0f);
+	--surface: light-dark(#efefef, #1f1f1f);
+	--surface-2: light-dark(#dfdfdf, #2f2f2f);
+	--surface-3: light-dark(#cfcfcf, #3f3f3f);
+	--border: light-dark(#e8e8e8, #282828);
+	--border-strong: light-dark(#cfcfcf, #3f3f3f);
+	--text: light-dark(#0f0f0f, #efefef);
+	--muted: light-dark(#3f3f3f, #cfcfcf);
+	--faint: light-dark(#6f6f6f, #8f8f8f);
+	--accent-soft: light-dark(#006fcf1f, #4fafff29);
+	--selection-bg: light-dark(rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.2));
+	--accent: #004f8f;
+	--accent-hover: #003f73;
 	--on-accent: #ffffff;
-	--link: light-dark(#8f4f00, #ff9f2f);
-	--green: light-dark(#2f6f2f, #4f8f4f);
-	--amber: light-dark(#8f4f00, #8f4f00);
-	--red: light-dark(#8f2f2f, #cf4f4f);
-	--brand: #8f4f00;
+	--link: light-dark(#006fcf, #4fafff);
+	--green: light-dark(#15803d, #4ade80);
+	--amber: light-dark(#b45309, #fbbf24);
+	--red: light-dark(#b91c1c, #f87171);
+	--brand: #004f8f;
 	--on-brand: #ffffff;
 	--radius: 12px;
 	--radius-md: 12px;
@@ -95,12 +95,12 @@ button {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-	background: var(--border-strong);
+	background: var(--faint);
 	background-clip: padding-box;
 }
 
 :focus-visible {
-	outline: 2px solid var(--accent);
+	outline: 2px solid var(--link);
 	outline-offset: 2px;
 }
 /* top bar */
@@ -762,7 +762,7 @@ th.sorted.desc .arrow {
 	display: grid;
 	place-items: center;
 	padding: 16px;
-	background: rgba(0, 0, 0, 0.6);
+	background: light-dark(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.6));
 }
 
 .login-page .app {
@@ -914,7 +914,7 @@ th.sorted.desc .arrow {
 }
 
 .input:focus {
-	border-color: var(--accent);
+	border-color: var(--link);
 	box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
@@ -1009,7 +1009,7 @@ th.sorted.desc .arrow {
 }
 
 .dropzone:hover {
-	border-color: var(--accent);
+	border-color: var(--link);
 }
 
 .dropzone svg {
@@ -1095,7 +1095,7 @@ th.sorted.desc .arrow {
 	display: block;
 	width: 0;
 	height: 100%;
-	background: #006fcf;
+	background: var(--link);
 }
 
 .file-row.done .file-progress span {
