@@ -102,8 +102,8 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f0f0
 .code{color:#4fafff;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:44px;font-weight:600}
 h1{font-size:16px;margin:6px 0 8px;font-weight:600}
 p{color:#cfcfcf;font-size:13px;line-height:1.6;margin:0 0 22px}
-a{display:inline-block;padding:8px 14px;border-radius:6px;background:#004f8f;color:#ffffff;text-decoration:none;font-size:13px}
-a:hover{background:#003f73}
+a{display:inline-block;padding:8px 14px;border-radius:6px;background:#00488f;color:#ffffff;text-decoration:none;font-size:13px}
+a:hover{background:#003a73}
 </style>
 </head>
 <body>
