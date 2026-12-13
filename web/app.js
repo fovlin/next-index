@@ -677,7 +677,7 @@
 		var link = state.selecting ? ["div", ""] : ["a", ' href="' + esc(entry.href) + '"'];
 
 		return (
-			'<tr' + (state.selection[entry.name] ? ' class="selected"' : "") + ' data-name="' + esc(entry.name) + '" data-href="' + esc(entry.href) + '">' +
+			'<tr' + (state.selection[entry.name] ? ' class="selected"' : "") + ' data-name="' + esc(entry.name) + '">' +
 			(state.selecting ? '<td class="col-select">' + selectMarkup(entry) + "</td>" : "") +
 			"<td>" +
 			'<' + link[0] + ' class="entry"' + link[1] + '>' +
@@ -1628,16 +1628,6 @@
 				event.stopPropagation();
 				handleAction(action.dataset.action, action.dataset.name);
 				return;
-			}
-
-			if (event.target.closest("button, a, input, label")) {
-				return;
-			}
-
-			var row = event.target.closest("tr[data-href]");
-
-			if (row) {
-				window.location.href = row.dataset.href;
 			}
 		});
 

@@ -455,6 +455,7 @@ button {
 .table td.col-actions .row-action {
 	position: absolute;
 	inset: 0;
+	z-index: 1;
 	width: auto;
 	height: auto;
 	border-radius: 0;
@@ -496,6 +497,7 @@ th.sorted.desc .arrow {
 }
 
 .table tbody tr {
+	position: relative;
 	height: 48px;
 	border-bottom: 1px solid var(--border);
 }
@@ -506,10 +508,6 @@ th.sorted.desc .arrow {
 
 .table tbody tr:not(.selected):has(td:not(.col-actions):hover) {
 	background: var(--surface-2);
-}
-
-.table tbody tr[data-href] {
-	cursor: pointer;
 }
 
 .table tbody td {
@@ -525,6 +523,22 @@ th.sorted.desc .arrow {
 	min-width: 0;
 	color: var(--text);
 	text-decoration: none;
+}
+
+/* Make the row anchor cover every cell except the actions button. */
+.table tbody a.entry::after {
+	position: absolute;
+	inset: 0;
+	content: "";
+}
+
+.table tbody a.entry:focus-visible {
+	outline: none;
+}
+
+.table tbody a.entry:focus-visible::after {
+	outline: 2px solid var(--link);
+	outline-offset: -2px;
 }
 
 .entry-icon {
