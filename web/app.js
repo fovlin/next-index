@@ -172,6 +172,8 @@
 
 		delete document.documentElement.dataset.theme;
 	}
+	// helpers
+
 	function esc(value) {
 		return String(value).replace(/[&<>"']/g, function (char) {
 			return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
@@ -179,6 +181,15 @@
 	}
 	function icon(name, className) {
 		return '<svg class="' + (className || "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.file) + "</svg>";
+	}
+	function iconButton(action, name, label, className, attrs) {
+		return (
+			'<button class="icon-btn' + (className ? " " + className : "") + '" data-action="' + action + '" title="' + label + '" aria-label="' + label + '"' +
+			(attrs || "") + ">" + icon(name) + "</button>"
+		);
+	}
+	function closeButton() {
+		return '<button type="button" class="icon-btn sm" data-close aria-label="Close">' + icon("x") + "</button>";
 	}
 	function groupOf(entry) {
 		if (entry.kind === "dir" || entry.kind === "parent") {
@@ -261,19 +272,20 @@
 		return entries;
 	}
 	function selected() {
-		return Object.keys(state.selection).filter(function (name) {
-			return state.selection[name];
-		});
+		return Object.keys(state.selection);
 	}
 	function plural(count, singular, many) {
 		return count === 1 ? singular : many;
 	}
+	function findEntry(name) {
+		return state.entries.find(function (entry) {
+			return entry.name === name;
+		});
+	}
 
 	function openMenu(button) {
 		var name = button.dataset.menu;
-		var entry = state.entries.find(function (item) {
-			return item.name === name;
-		});
+		var entry = findEntry(name);
 
 		if (!entry) {
 			return;
@@ -288,15 +300,24 @@
 
 		var menu = document.createElement("div");
 
+		var items = [
+			["details", "info", "Details"],
+			["download", "download", "Download"],
+			["rename", "pencil", "Rename"],
+			["move", "move", "Move"],
+			["copy", "copy", "Copy"],
+			["delete", "trash", "Delete"]
+		];
+
 		menu.className = "menu";
 		menu.id = "row-menu";
-		menu.innerHTML =
-			'<button type="button" data-action="details" data-name="' + esc(name) + '">' + icon("info") + "<span>Details</span></button>" +
-			'<button type="button" data-action="download" data-name="' + esc(name) + '">' + icon("download") + "<span>Download</span></button>" +
-			'<button type="button" data-action="rename" data-name="' + esc(name) + '">' + icon("pencil") + "<span>Rename</span></button>" +
-			'<button type="button" data-action="move" data-name="' + esc(name) + '">' + icon("move") + "<span>Move</span></button>" +
-			'<button type="button" data-action="copy" data-name="' + esc(name) + '">' + icon("copy") + "<span>Copy</span></button>" +
-			'<button type="button" data-action="delete" data-name="' + esc(name) + '" class="danger">' + icon("trash") + "<span>Delete</span></button>";
+		menu.innerHTML = items
+			.map(function (item) {
+				var danger = item[0] === "delete" ? ' class="danger"' : "";
+
+				return '<button type="button" data-action="' + item[0] + '" data-name="' + esc(name) + '"' + danger + ">" + icon(item[1]) + "<span>" + item[2] + "</span></button>";
+			})
+			.join("");
 
 		document.body.appendChild(menu);
 
@@ -371,7 +392,7 @@
 		openModal(
 			'<form id="dialog-form" novalidate>' +
 			'<div class="dialog-head"><h2>' + options.title + "</h2>" +
-			'<button type="button" class="icon-btn sm" data-close aria-label="Close">' + icon("x") + "</button></div>" +
+			closeButton() + "</div>" +
 			'<p class="sub">' + options.sub + "</p>" +
 			'<div class="field"><label for="dialog-input">' + options.label + "</label>" +
 			'<input class="input" id="dialog-input" autocomplete="off" spellcheck="false" value="' + esc(options.value || "") + '" placeholder="' + esc(options.placeholder || "") + '"></div>' +
@@ -501,6 +522,8 @@
 
 		return '<input type="checkbox" data-select="' + esc(entry.name) + '"' + (state.selection[entry.name] ? " checked" : "") + ' aria-label="Select ' + esc(entry.name) + '">';
 	}
+	// rendering
+
 	function renderCrumbs() {
 		var crumbs = state.crumbs
 			.map(function (crumb, index) {
@@ -540,34 +563,20 @@
 			authMarkup +
 			"</div>" +
 			"</div>";
+	}
+	function confirmLogout() {
+		openModal(
+			'<div class="dialog-head"><h2>Sign out?</h2>' +
+			closeButton() + "</div>" +
+			'<p class="sub">You can sign back in at any time.</p>' +
+			'<div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button>' +
+			'<button type="button" class="btn btn-primary" id="confirm-logout">Sign out</button></div>'
+		);
 
-		document.getElementById("refresh-btn").addEventListener("click", refresh);
-		document.getElementById("theme-btn").addEventListener("click", toggleTheme);
-
-		var loginButton = document.getElementById("login-btn");
-		if (loginButton) {
-			loginButton.addEventListener("click", function () {
-				openLogin();
-			});
-		}
-
-		var logoutButton = document.getElementById("logout-btn");
-		if (logoutButton) {
-			logoutButton.addEventListener("click", function () {
-				openModal(
-					'<div class="dialog-head"><h2>Sign out?</h2>' +
-					'<button type="button" class="icon-btn sm" data-close aria-label="Close">' + icon("x") + "</button></div>" +
-					'<p class="sub">You can sign back in at any time.</p>' +
-					'<div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button>' +
-					'<button type="button" class="btn btn-primary" id="confirm-logout">Sign out</button></div>'
-				);
-
-				document.getElementById("confirm-logout").addEventListener("click", function () {
-					closeModal();
-					logout();
-				});
-			});
-		}
+		document.getElementById("confirm-logout").addEventListener("click", function () {
+			closeModal();
+			logout();
+		});
 	}
 	function renderSummary() {
 		barRoot.classList.toggle("selecting", state.selecting);
@@ -575,10 +584,10 @@
 		var names = selected();
 
 		var tools = state.authenticated
-			? '<button class="icon-btn" data-action="download-folder" title="Download folder" aria-label="Download folder">' + icon("download") + "</button>" +
-				'<button class="icon-btn" data-action="mkdir" title="New folder" aria-label="New folder">' + icon("folderPlus") + "</button>" +
-				'<button class="icon-btn' + (state.selecting ? " active" : "") + '" data-action="toggle-selection" title="Select files" aria-label="Select files" aria-pressed="' + state.selecting + '">' + icon("select") + "</button>" +
-				'<button class="icon-btn" data-action="upload" title="Upload files" aria-label="Upload files">' + icon("upload") + "</button>"
+			? iconButton("download-folder", "download", "Download folder") +
+				iconButton("mkdir", "folderPlus", "New folder") +
+				iconButton("toggle-selection", "select", "Select files", state.selecting ? "active" : "", ' aria-pressed="' + state.selecting + '"') +
+				iconButton("upload", "upload", "Upload files")
 			: "";
 
 		var batch = "";
@@ -590,7 +599,7 @@
 						'<button class="btn btn-sm" data-action="batch-move">' + icon("move") + "<span>Move</span></button>" +
 						'<button class="btn btn-sm" data-action="batch-delete">' + icon("trash") + "<span>Delete</span></button>"
 					: "<span>Select items</span>") +
-				'<button class="icon-btn" data-action="toggle-selection" title="Done" aria-label="Done">' + icon("x") + "</button>" +
+				iconButton("toggle-selection", "x", "Done") +
 				"</div>";
 		}
 
@@ -683,7 +692,7 @@
 			'<' + link[0] + ' class="entry"' + link[1] + '>' +
 			'<span class="entry-main">' +
 			'<span class="entry-icon ' + type[1] + '">' + icon(type[0]) + "</span>" +
-			'<span class="name-wrap"><span class="entry-name" title="' + esc(entry.name) + '">' + nameMarkup(entry) + "</span>" +
+			'<span class="name-wrap"><span class="entry-name" title="' + esc(entry.name) + '">' + esc(entry.name) + "</span>" +
 			(entry.link ? '<span class="badge">link</span>' : "") +
 			"</span>" +
 			"</span>" +
@@ -694,9 +703,6 @@
 			'<div class="col-actions" role="cell">' + menuMarkup(entry) + "</div>" +
 			"</div>"
 		);
-	}
-	function nameMarkup(entry) {
-		return esc(entry.name);
 	}
 	function menuMarkup(entry) {
 		if (state.selecting || entry.kind === "parent") {
@@ -721,11 +727,12 @@
 	function renderPage() {
 		renderTopbar();
 		renderCrumbs();
-		renderSummary();
-		renderListing();
+		renderBody();
 		renderFooter();
 	}
 
+
+	// selection
 
 	function toggleSelection() {
 		state.selecting = !state.selecting;
@@ -736,6 +743,8 @@
 
 		renderBody();
 	}
+	// actions
+
 	var shellActions = {
 		back: function () {
 			window.location.href = "../";
@@ -793,9 +802,7 @@
 			return;
 		}
 
-		var entry = state.entries.find(function (item) {
-			return item.name === name;
-		});
+		var entry = findEntry(name);
 
 		if (!entry) {
 			return;
@@ -822,18 +829,19 @@
 		checkbox.checked = entries.length > 0 && picked === entries.length;
 		checkbox.indeterminate = picked > 0 && picked < entries.length;
 	}
+	function markRow(item, selected) {
+		item.classList.toggle("selected", selected);
+
+		var checkbox = item.querySelector("[data-select]");
+
+		if (checkbox) {
+			checkbox.checked = selected;
+		}
+	}
 	function markRows(name, selected) {
-		Array.prototype.forEach.call(listing.querySelectorAll(".row[data-name]"), function (item) {
-			if (item.dataset.name !== name) {
-				return;
-			}
-
-			item.classList.toggle("selected", selected);
-
-			var checkbox = item.querySelector("[data-select]");
-
-			if (checkbox) {
-				checkbox.checked = selected;
+		listing.querySelectorAll(".row[data-name]").forEach(function (item) {
+			if (item.dataset.name === name) {
+				markRow(item, selected);
 			}
 		});
 	}
@@ -863,16 +871,8 @@
 			});
 		}
 
-		Array.prototype.forEach.call(listing.querySelectorAll(".row[data-name]"), function (item) {
-			var selected = !!state.selection[item.dataset.name];
-
-			item.classList.toggle("selected", selected);
-
-			var checkbox = item.querySelector("[data-select]");
-
-			if (checkbox) {
-				checkbox.checked = selected;
-			}
+		listing.querySelectorAll(".row[data-name]").forEach(function (item) {
+			markRow(item, !!state.selection[item.dataset.name]);
 		});
 
 		syncSelectAll();
@@ -906,11 +906,13 @@
 		renderTopbar();
 	}
 
+	// auth
+
 	function loginFormMarkup(closable) {
 		return (
 			'<form id="login-form" novalidate aria-label="Sign in">' +
 			(closable
-				? '<div class="dialog-head"><h2>Sign in</h2><button type="button" class="icon-btn sm" data-close aria-label="Close">' + icon("x") + "</button></div>"
+				? '<div class="dialog-head"><h2>Sign in</h2>' + closeButton() + "</div>"
 				: "") +
 			'<div class="field"><label for="login-user">Username</label>' +
 			'<input class="input" id="login-user" name="username" autocomplete="username" autocapitalize="off" spellcheck="false"></div>' +
@@ -1049,6 +1051,8 @@
 				toast("success", "Signed out.");
 			});
 	}
+	// dialogs
+
 	function openMkdir() {
 		if (!state.authenticated) {
 			openLogin();
@@ -1101,7 +1105,7 @@
 
 		openModal(
 			'<div class="dialog-head"><div><h2>' + esc(entry.name) + "</h2></div>" +
-			'<button type="button" class="icon-btn sm" data-close aria-label="Close">' + icon("x") + "</button></div>" +
+			closeButton() + "</div>" +
 			'<dl class="detail-list">' + body + "</dl>" +
 			'<div class="dialog-actions"><button type="button" class="btn" data-close>Close</button>' + actions + "</div>"
 		);
@@ -1207,7 +1211,7 @@
 
 		openModal(
 			'<div class="dialog-head"><div><h2>Delete ' + (single ? (entry && entry.kind === "dir" ? "folder" : "file") : names.length + " items") + "?</h2></div>" +
-			'<button type="button" class="icon-btn sm" data-close aria-label="Close">' + icon("x") + "</button></div>" +
+			closeButton() + "</div>" +
 			'<p class="sub">This action cannot be undone.</p>' +
 			'<div class="delete-target">' + preview + "</div>" +
 			'<div class="dialog-actions"><button type="button" class="btn" data-close>Cancel</button>' +
@@ -1244,6 +1248,8 @@
 	}
 
 
+	// upload
+
 	function openUpload() {
 		if (!state.authenticated) {
 			openLogin();
@@ -1259,7 +1265,7 @@
 
 		openModal(
 			'<div class="dialog-head"><h2>Upload files</h2>' +
-			'<button type="button" class="icon-btn sm" data-close aria-label="Close">' + icon("x") + "</button></div>" +
+			closeButton() + "</div>" +
 			'<p class="sub">Files go to <b>' + esc(state.path) + "</b></p>" +
 			'<div class="dropzone" id="dropzone">' + icon("upload") +
 			"<div><b>Choose files to upload</b></div>" +
@@ -1314,7 +1320,7 @@
 
 			var limit = state.maxUploadMB > 0 ? state.maxUploadMB << 20 : 0;
 
-			Array.prototype.forEach.call(files, function (file) {
+			Array.from(files).forEach(function (file) {
 				if (limit > 0 && file.size > limit) {
 					toast("error", file.name + " is larger than " + state.maxUploadMB + " MB");
 					return;
@@ -1558,20 +1564,32 @@
 			request.send(form);
 		});
 	}
-	function bindEvents() {
-		summaryActions.addEventListener("click", function (event) {
-			var actionButton = event.target.closest("[data-action]");
+	// events
 
-			if (actionButton) {
-				handleAction(actionButton.dataset.action);
+	function bindEvents() {
+		topbar.addEventListener("click", function (event) {
+			var button = event.target.closest("button");
+
+			if (!button) {
+				return;
+			}
+
+			if (button.id === "refresh-btn") {
+				refresh();
+			} else if (button.id === "theme-btn") {
+				toggleTheme();
+			} else if (button.id === "login-btn") {
+				openLogin();
+			} else if (button.id === "logout-btn") {
+				confirmLogout();
 			}
 		});
 
-		summaryRoot.addEventListener("click", function (event) {
-			var actionButton = event.target.closest("[data-action]");
+		barRoot.addEventListener("click", function (event) {
+			var button = event.target.closest("[data-action]");
 
-			if (actionButton) {
-				handleAction(actionButton.dataset.action);
+			if (button) {
+				handleAction(button.dataset.action);
 			}
 		});
 
@@ -1602,11 +1620,7 @@
 				if (target) {
 					event.preventDefault();
 
-					var known = state.entries.some(function (entry) {
-						return entry.name === target.dataset.name;
-					});
-
-					if (known) {
+					if (findEntry(target.dataset.name)) {
 						toggleSelect(target.dataset.name);
 					}
 
