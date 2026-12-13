@@ -633,12 +633,12 @@
 
 		function header(key, label, className) {
 			var isSorted = sorted.key === key;
-			var classes = "col-" + className + (isSorted ? " sorted" : "") + (isSorted && sorted.dir < 0 ? " desc" : "");
+			var classes = "th col-" + className + (isSorted ? " sorted" : "") + (isSorted && sorted.dir < 0 ? " desc" : "");
 
 			return (
-				'<th class="' + classes + '">' +
+				'<div class="' + classes + '" role="columnheader">' +
 				'<button class="sort-btn" data-sort="' + key + '">' + label + icon("arrowUp", "arrow") + "</button>" +
-				"</th>"
+				"</div>"
 			);
 		}
 
@@ -646,16 +646,16 @@
 		var rows = lastPage + entries.map(rowMarkup).join("");
 
 		return (
-			"<table class=\"table\">" +
-			"<thead><tr>" +
-			(state.selecting ? '<th class="col-select">' + selectAllMarkup(entries) + "</th>" : "") +
+			'<div class="table" role="table">' +
+			'<div class="table-head" role="row">' +
+			(state.selecting ? '<div class="th col-select" role="columnheader">' + selectAllMarkup(entries) + "</div>" : "") +
 			header("name", "Name", "name") +
 			header("size", "Size", "size") +
 			header("mod", "Modified", "time") +
-			'<th class="col-actions"></th>' +
-			"</tr></thead>" +
-			"<tbody>" + rows + "</tbody>" +
-			"</table>"
+			'<div class="th col-actions" role="columnheader"></div>' +
+			"</div>" +
+			'<div class="table-body" role="rowgroup">' + rows + "</div>" +
+			"</div>"
 		);
 	}
 	function allSelected(entries) {
@@ -677,20 +677,22 @@
 		var link = state.selecting ? ["div", ""] : ["a", ' href="' + esc(entry.href) + '"'];
 
 		return (
-			'<tr' + (state.selection[entry.name] ? ' class="selected"' : "") + ' data-name="' + esc(entry.name) + '">' +
-			(state.selecting ? '<td class="col-select">' + selectMarkup(entry) + "</td>" : "") +
-			"<td>" +
+			'<div class="row' + (state.selection[entry.name] ? " selected" : "") + '" role="row" data-name="' + esc(entry.name) + '">' +
+			(state.selecting ? '<div class="col-select" role="cell">' + selectMarkup(entry) + "</div>" : "") +
+			'<div class="row-main" role="cell" aria-colspan="3">' +
 			'<' + link[0] + ' class="entry"' + link[1] + '>' +
+			'<span class="entry-main">' +
 			'<span class="entry-icon ' + type[1] + '">' + icon(type[0]) + "</span>" +
 			'<span class="name-wrap"><span class="entry-name" title="' + esc(entry.name) + '">' + nameMarkup(entry) + "</span>" +
 			(entry.link ? '<span class="badge">link</span>' : "") +
 			"</span>" +
+			"</span>" +
+			'<span class="col-size size" title="' + (entry.kind === "file" ? entry.size + " bytes" : "") + '">' + size + "</span>" +
+			'<span class="col-time time">' + esc(formatDate(entry.mod)) + "</span>" +
 			"</" + link[0] + ">" +
-			"</td>" +
-			'<td class="col-size size" title="' + (entry.kind === "file" ? entry.size + " bytes" : "") + '">' + size + "</td>" +
-			'<td class="col-time time">' + esc(formatDate(entry.mod)) + "</td>" +
-			'<td class="col-actions">' + menuMarkup(entry) + "</td>" +
-			"</tr>"
+			"</div>" +
+			'<div class="col-actions" role="cell">' + menuMarkup(entry) + "</div>" +
+			"</div>"
 		);
 	}
 	function nameMarkup(entry) {
@@ -821,7 +823,7 @@
 		checkbox.indeterminate = picked > 0 && picked < entries.length;
 	}
 	function markRows(name, selected) {
-		Array.prototype.forEach.call(listing.querySelectorAll("tr[data-name]"), function (item) {
+		Array.prototype.forEach.call(listing.querySelectorAll(".row[data-name]"), function (item) {
 			if (item.dataset.name !== name) {
 				return;
 			}
@@ -861,7 +863,7 @@
 			});
 		}
 
-		Array.prototype.forEach.call(listing.querySelectorAll("tr[data-name]"), function (item) {
+		Array.prototype.forEach.call(listing.querySelectorAll(".row[data-name]"), function (item) {
 			var selected = !!state.selection[item.dataset.name];
 
 			item.classList.toggle("selected", selected);
@@ -1595,7 +1597,7 @@
 			}
 
 			if (state.selecting) {
-				var target = event.target.closest("tr[data-name]");
+				var target = event.target.closest(".row[data-name]");
 
 				if (target) {
 					event.preventDefault();

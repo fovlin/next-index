@@ -417,12 +417,26 @@ button {
 }
 
 .table {
+	--size-col: 180px;
+	--time-col: 180px;
+	display: flex;
+	flex-direction: column;
 	width: 100%;
-	border-collapse: collapse;
-	table-layout: fixed;
 }
 
-.table thead th {
+.table-head,
+.table .row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) var(--size-col) var(--time-col) 48px;
+	align-items: center;
+}
+
+.selecting .table-head,
+.selecting .table .row {
+	grid-template-columns: 26px minmax(0, 1fr) var(--size-col) var(--time-col) 48px;
+}
+
+.table-head .th {
 	padding: 8px 10px;
 	border-bottom: 1px solid var(--border);
 	color: var(--faint);
@@ -432,37 +446,20 @@ button {
 	user-select: none;
 }
 
-.table th.col-size,
-.table td.col-size {
-	width: 20%;
+.table-head .col-size {
 	text-align: right;
 }
 
-.table th.col-time,
-.table td.col-time {
+.table-head .col-time {
 	text-align: center;
-	width: 20%;
 }
 
-.table th.col-actions,
-.table td.col-actions {
-	position: relative;
-	width: 48px;
+.table-head .col-actions {
 	padding: 0;
-	text-align: center;
 }
 
-.table td.col-actions .row-action {
-	position: absolute;
-	inset: 0;
-	z-index: 1;
-	width: auto;
-	height: auto;
-	border-radius: 0;
-}
-
-.table td.col-actions .row-action:hover {
-	background: var(--surface-3);
+.table-head .col-select {
+	padding-right: 0;
 }
 
 .sort-btn {
@@ -478,7 +475,7 @@ button {
 }
 
 .sort-btn:hover,
-th.sorted .sort-btn {
+.th.sorted .sort-btn {
 	color: var(--text);
 }
 
@@ -488,57 +485,66 @@ th.sorted .sort-btn {
 	opacity: 0;
 }
 
-th.sorted .arrow {
+.th.sorted .arrow {
 	opacity: 1;
 }
 
-th.sorted.desc .arrow {
+.th.sorted.desc .arrow {
 	transform: rotate(180deg);
 }
 
-.table tbody tr {
-	position: relative;
+.table .row {
 	height: 48px;
 	border-bottom: 1px solid var(--border);
 }
 
-.table tbody tr:last-child {
+.table .row:last-child {
 	border-bottom: 0;
 }
 
-.table tbody tr:not(.selected):has(td:not(.col-actions):hover) {
+.table .row:not(.selected):has(.entry:hover) {
 	background: var(--surface-2);
 }
 
-.table tbody td {
-	padding: 0 10px;
-	font-size: var(--text-body);
-	vertical-align: middle;
+.table .row.selected {
+	background: var(--surface-3);
 }
 
-.entry {
-	display: flex;
+.table .row-main {
+	grid-column: 1 / 4;
+	align-self: stretch;
+	display: grid;
+	grid-template-columns: subgrid;
 	align-items: center;
-	gap: 8px;
+	min-width: 0;
+}
+
+.selecting .row-main {
+	grid-column: 2 / 5;
+}
+
+.row-main .entry {
+	grid-column: 1 / -1;
+	align-self: stretch;
+	display: grid;
+	grid-template-columns: subgrid;
+	align-items: center;
 	min-width: 0;
 	color: var(--text);
 	text-decoration: none;
 }
 
-/* Make the row anchor cover every cell except the actions button. */
-.table tbody a.entry::after {
-	position: absolute;
-	inset: 0;
-	content: "";
-}
-
-.table tbody a.entry:focus-visible {
-	outline: none;
-}
-
-.table tbody a.entry:focus-visible::after {
-	outline: 2px solid var(--link);
+.row-main .entry:focus-visible {
 	outline-offset: -2px;
+}
+
+.entry-main {
+	grid-column: 1;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	padding: 0 10px;
 }
 
 .entry-icon {
@@ -579,6 +585,17 @@ th.sorted.desc .arrow {
 	text-transform: uppercase;
 }
 
+.entry .col-size {
+	grid-column: 2;
+	padding-right: 10px;
+	text-align: right;
+}
+
+.entry .col-time {
+	grid-column: 3;
+	text-align: center;
+}
+
 .size {
 	color: var(--muted);
 	font-family: var(--mono);
@@ -592,10 +609,7 @@ th.sorted.desc .arrow {
 	white-space: nowrap;
 }
 
-.table th.col-select,
-.table td.col-select {
-	width: 26px;
-	padding-right: 0;
+.row .col-select {
 	padding-left: 10px;
 }
 
@@ -608,11 +622,24 @@ th.sorted.desc .arrow {
 	cursor: pointer;
 }
 
-.table tbody tr.selected {
+.row .col-actions {
+	position: relative;
+	align-self: stretch;
+}
+
+.row .col-actions .row-action {
+	position: absolute;
+	inset: 0;
+	width: auto;
+	height: auto;
+	border-radius: 0;
+}
+
+.row .col-actions .row-action:hover {
 	background: var(--surface-3);
 }
 
-.selecting tbody tr {
+.selecting .row {
 	cursor: pointer;
 }
 
@@ -1221,9 +1248,9 @@ th.sorted.desc .arrow {
 		padding: 0px 16px;
 	}
 
-	.table th.col-time,
-	.table td.col-time {
-		width: 30%;
+	.table {
+		--size-col: 140px;
+		--time-col: 160px;
 	}
 	.main {
 		padding: 16px 16px 36px;
@@ -1269,9 +1296,15 @@ th.sorted.desc .arrow {
 		border-radius: 0px;
 	}
 
-	.table th.col-size,
-	.table td.col-size {
-		display: none;
+	.table {
+		--size-col: 0px;
+		--time-col: 140px;
+	}
+
+	.table-head .col-size,
+	.entry .col-size {
+		visibility: hidden;
+		padding: 0;
 	}
 
 	.batch .btn span {
@@ -1284,9 +1317,8 @@ th.sorted.desc .arrow {
 		display: none;
 	}
 
-	.table th.col-time,
-	.table td.col-time {
-		width: 35%;
+	.table {
+		--time-col: 120px;
 	}
 }
 
