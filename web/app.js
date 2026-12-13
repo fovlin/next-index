@@ -691,10 +691,9 @@
 			'<div class="row-main" role="cell" aria-colspan="3">' +
 			'<' + link[0] + ' class="entry"' + link[1] + '>' +
 			'<span class="entry-main">' +
-			'<span class="entry-icon ' + type[1] + '">' + icon(type[0]) + "</span>" +
-			'<span class="name-wrap"><span class="entry-name" title="' + esc(entry.name) + '">' + esc(entry.name) + "</span>" +
+			icon(type[0], "entry-icon " + type[1]) +
+			'<span class="entry-name" title="' + esc(entry.name) + '">' + esc(entry.name) + "</span>" +
 			(entry.link ? '<span class="badge">link</span>' : "") +
-			"</span>" +
 			"</span>" +
 			'<span class="col-size size" title="' + (entry.kind === "file" ? entry.size + " bytes" : "") + '">' + size + "</span>" +
 			'<span class="col-time time">' + esc(formatDate(entry.mod)) + "</span>" +

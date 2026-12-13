@@ -157,11 +157,6 @@ button {
 	height: 18px;
 }
 
-.entry-icon svg {
-	width: 24px;
-	height: 24px;
-}
-
 .brand-name {
 	overflow: hidden;
 	font-size: var(--text-body);
@@ -547,8 +542,6 @@ button {
 }
 
 .entry-icon {
-	display: grid;
-	place-items: center;
 	flex: 0 0 auto;
 	width: 24px;
 	height: 24px;
@@ -559,14 +552,9 @@ button {
 	color: var(--link);
 }
 
-.name-wrap {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	min-width: 0;
-}
-
 .entry-name {
+	flex: 1;
+	min-width: 0;
 	overflow: hidden;
 	font-weight: 400;
 	white-space: nowrap;
@@ -600,10 +588,6 @@ button {
 	color: var(--muted);
 	font-family: var(--mono);
 	white-space: nowrap;
-}
-
-.size {
-	font-size: var(--text-tiny);
 }
 
 .row .col-select {
