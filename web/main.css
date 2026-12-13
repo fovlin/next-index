@@ -419,7 +419,6 @@ button {
 .table {
 	--size-col: 180px;
 	--time-col: 180px;
-	--row-cols: minmax(0, 1fr) var(--size-col) var(--time-col) 48px;
 	display: flex;
 	flex-direction: column;
 	width: 100%;
@@ -428,13 +427,13 @@ button {
 .table-head,
 .table .row {
 	display: grid;
-	grid-template-columns: var(--row-cols);
+	grid-template-columns: 1fr var(--size-col) var(--time-col) 48px;
 	align-items: center;
 }
 
 .selecting .table-head,
 .selecting .table .row {
-	grid-template-columns: 26px var(--row-cols);
+	grid-template-columns: 26px 1fr var(--size-col) var(--time-col) 48px;
 }
 
 .table-head .th {
@@ -514,9 +513,6 @@ button {
 .table .row-main {
 	grid-column: 1 / 4;
 	align-self: stretch;
-	display: grid;
-	grid-template-columns: subgrid;
-	align-items: center;
 	min-width: 0;
 }
 
@@ -525,11 +521,11 @@ button {
 }
 
 .row-main .entry {
-	grid-column: 1 / -1;
-	align-self: stretch;
 	display: grid;
-	grid-template-columns: subgrid;
+	grid-template-columns: 1fr var(--size-col) var(--time-col);
 	align-items: center;
+	width: 100%;
+	height: 100%;
 	min-width: 0;
 	color: var(--text);
 	text-decoration: none;
