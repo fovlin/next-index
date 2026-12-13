@@ -419,6 +419,7 @@ button {
 .table {
 	--size-col: 180px;
 	--time-col: 180px;
+	--row-cols: minmax(0, 1fr) var(--size-col) var(--time-col) 48px;
 	display: flex;
 	flex-direction: column;
 	width: 100%;
@@ -427,13 +428,13 @@ button {
 .table-head,
 .table .row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) var(--size-col) var(--time-col) 48px;
+	grid-template-columns: var(--row-cols);
 	align-items: center;
 }
 
 .selecting .table-head,
 .selecting .table .row {
-	grid-template-columns: 26px minmax(0, 1fr) var(--size-col) var(--time-col) 48px;
+	grid-template-columns: 26px var(--row-cols);
 }
 
 .table-head .th {
