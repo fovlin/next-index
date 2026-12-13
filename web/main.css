@@ -19,6 +19,11 @@
 	--red: light-dark(#b91c1c, #f87171);
 	--brand: #00488f;
 	--on-brand: #ffffff;
+	--page-w: 960px;
+	--page-pad: 24px;
+	--row-h: 48px;
+	--action-w: 48px;
+	--select-w: 26px;
 	--radius: 12px;
 	--radius-md: 12px;
 	--radius-sm: 12px;
@@ -64,6 +69,7 @@ body {
 	display: flex;
 	flex-direction: column;
 	min-height: 100vh;
+	min-height: 100dvh;
 }
 
 body.modal-open {
@@ -114,10 +120,10 @@ button {
 	display: flex;
 	align-items: center;
 	gap: 16px;
-	max-width: 960px;
-	min-height: 48px;
+	max-width: var(--page-w);
+	min-height: var(--row-h);
 	margin: 0 auto;
-	padding: 0px 24px;
+	padding: 0 var(--page-pad);
 }
 
 .brand {
@@ -230,7 +236,7 @@ button {
 .topbar-actions {
 	display: flex;
 	align-items: center;
-	gap: 0px 8px;
+	gap: 8px;
 	flex: 0 0 auto;
 	margin-left: auto;
 }
@@ -248,7 +254,7 @@ button {
 	gap: 4px;
 	height: 36px;
 	min-width: 36px;
-	padding: 0px 10px;
+	padding: 0 10px;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-sm);
 	background: var(--surface);
@@ -299,10 +305,6 @@ button {
 	font-size: var(--text-tiny);
 }
 
-#logout-btn {
-	height: 36px;
-}
-
 .icon-btn {
 	display: inline-flex;
 	align-items: center;
@@ -345,8 +347,8 @@ button {
 	border-radius: var(--radius-xs);
 }
 
-.empty .btn{
-	margin: 0px 4px;
+.empty .btn {
+	margin: 0 4px;
 }
 
 /* main */
@@ -354,9 +356,9 @@ button {
 .main {
 	flex: 1;
 	width: 100%;
-	max-width: 960px;
+	max-width: var(--page-w);
 	margin: 0 auto;
-	padding: 20px 24px 48px;
+	padding: 20px var(--page-pad) 48px;
 }
 
 .bar {
@@ -394,7 +396,7 @@ button {
 }
 
 .summary-actions .icon-btn {
-	width: 48px;
+	width: var(--row-h);
 	border-color: var(--border);
 }
 
@@ -427,13 +429,13 @@ button {
 .table-head,
 .table .row {
 	display: grid;
-	grid-template-columns: 1fr var(--size-col) var(--time-col) 48px;
+	grid-template-columns: 1fr var(--size-col) var(--time-col) var(--action-w);
 	align-items: center;
 }
 
 .selecting .table-head,
 .selecting .table .row {
-	grid-template-columns: 26px 1fr var(--size-col) var(--time-col) 48px;
+	grid-template-columns: var(--select-w) 1fr var(--size-col) var(--time-col) var(--action-w);
 }
 
 .table-head .th {
@@ -494,7 +496,7 @@ button {
 }
 
 .table .row {
-	height: 48px;
+	height: var(--row-h);
 	border-bottom: 1px solid var(--border);
 }
 
@@ -593,17 +595,15 @@ button {
 	text-align: center;
 }
 
-.size {
-	color: var(--muted);
-	font-family: var(--mono);
-	font-size: var(--text-tiny);
-	white-space: nowrap;
-}
-
+.size,
 .time {
 	color: var(--muted);
 	font-family: var(--mono);
 	white-space: nowrap;
+}
+
+.size {
+	font-size: var(--text-tiny);
 }
 
 .row .col-select {
@@ -760,9 +760,9 @@ button {
 	gap: 16px;
 	flex-wrap: wrap;
 	width: 100%;
-	max-width: 1168px;
+	max-width: var(--page-w);
 	margin: 0 auto;
-	padding: 0 24px 20px;
+	padding: 0 var(--page-pad) max(20px, env(safe-area-inset-bottom));
 	color: var(--faint);
 	font-size: var(--text-tiny);
 }
@@ -891,6 +891,7 @@ button {
 .dialog {
 	width: min(416px, 100%);
 	max-height: 90vh;
+	max-height: 90dvh;
 	overflow: auto;
 	padding: 16px;
 	border: 1px solid var(--border-strong);
@@ -910,7 +911,7 @@ button {
 }
 
 .dialog h2 {
-	margin: 0px 0px 16px 0px;
+	margin: 0 0 16px;
 	font-size: var(--text-large);
 	font-weight: 600;
 }
@@ -1010,7 +1011,7 @@ button {
 
 .delete-target {
 	max-height: 160px;
-	margin: 10px 0 0px;
+	margin: 10px 0 0;
 	padding: 8px 10px;
 	overflow-y: auto;
 	overscroll-behavior: contain;
@@ -1081,7 +1082,7 @@ button {
 	align-items: center;
 	min-height: 36px;
 	gap: 8px;
-	padding: 0px 8px;
+	padding: 0 8px;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-sm);
 	background: var(--surface-2);
@@ -1175,7 +1176,7 @@ button {
 .toast-root {
 	position: fixed;
 	right: 16px;
-	bottom: 16px;
+	bottom: max(16px, env(safe-area-inset-bottom));
 	z-index: 90;
 	display: flex;
 	flex-direction: column;
@@ -1239,22 +1240,35 @@ button {
 }
 
 @media (max-width: 720px) {
+	:root {
+		--page-pad: 16px;
+	}
+
 	.topbar-inner {
 		flex-wrap: wrap;
-		gap: 0px 8px;
-		padding: 0px 16px;
+		gap: 0 8px;
+	}
+
+	.icon-btn {
+		width: 40px;
+		height: 40px;
+	}
+
+	.topbar-actions > .btn {
+		height: 40px;
 	}
 
 	.table {
 		--size-col: 140px;
 		--time-col: 160px;
 	}
+
 	.main {
-		padding: 16px 16px 36px;
+		padding: 16px var(--page-pad) 36px;
 	}
 
 	.footer {
-		padding: 0 16px 16px;
+		padding: 0 var(--page-pad) max(16px, env(safe-area-inset-bottom));
 	}
 
 	.crumbs {
@@ -1278,7 +1292,7 @@ button {
 	}
 
 	.main {
-		padding: 16px 0px;
+		padding: 16px 0;
 	}
 
 	.summary-actions,
@@ -1290,11 +1304,12 @@ button {
 	.card {
 		border-left: none;
 		border-right: none;
-		border-radius: 0px;
+		border-radius: 0;
 	}
 
+	/* Keep the size column in the grid (aria-colspan stays 3) but collapse it. */
 	.table {
-		--size-col: 0px;
+		--size-col: 0;
 		--time-col: 140px;
 	}
 
@@ -1306,6 +1321,10 @@ button {
 
 	.batch .btn span {
 		display: none;
+	}
+
+	.batch .btn-sm {
+		height: 36px;
 	}
 }
 
