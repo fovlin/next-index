@@ -54,7 +54,7 @@ func (server *Server) renderPage(w http.ResponseWriter, r *http.Request, list *l
 		Crumbs:        list.Crumbs,
 		Entries:       list.Entries,
 		Authenticated: authenticated,
-		LoginRequired: server.Config.ForceLogin,
+		LoginRequired: server.loginRequired(r),
 		Version:       version,
 		MaxUploadMB:   server.Config.MaxUploadMB,
 		Now:           time.Now().Unix(),

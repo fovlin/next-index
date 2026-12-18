@@ -1,6 +1,7 @@
 (function () {
 	"use strict";
 
+	// readState reads the bootstrap JSON embedded in the page.
 	function readState() {
 		try {
 			return JSON.parse(document.getElementById("next-index-bootstrap").textContent);
@@ -134,6 +135,7 @@
 	var summaryRoot = document.getElementById("summary");
 	var summaryActions = document.getElementById("summary-actions");
 	var listing = document.getElementById("listing");
+	// readSort reads the saved sort key and direction from localStorage.
 	function readSort() {
 		try {
 			var parsed = JSON.parse(localStorage.getItem("next-index-sort"));
@@ -148,6 +150,7 @@
 		return { key: "name", dir: 1 };
 	}
 
+	// systemTheme returns the OS color scheme preference.
 	function systemTheme() {
 		if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
 			return "dark";
@@ -156,14 +159,17 @@
 		return "light";
 	}
 
+	// syncTheme re-applies the theme and refreshes the top bar.
 	function syncTheme() {
 		applyTheme();
 		renderTopbar();
 	}
+	// currentTheme returns the active theme, stored or system.
 	function currentTheme() {
 		return state.theme || systemTheme();
 	}
 
+	// applyTheme sets or clears data-theme on the root element.
 	function applyTheme() {
 		if (state.theme) {
 			document.documentElement.dataset.theme = state.theme;
@@ -174,23 +180,28 @@
 	}
 	// helpers
 
+	// esc escapes a value for safe interpolation into HTML.
 	function esc(value) {
 		return String(value).replace(/[&<>"']/g, function (char) {
 			return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
 		});
 	}
+	// icon returns an inline SVG icon by name.
 	function icon(name, className) {
 		return '<svg class="' + (className || "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.file) + "</svg>";
 	}
+	// iconButton builds an icon button with an action and accessible label.
 	function iconButton(action, name, label, className, attrs) {
 		return (
 			'<button class="icon-btn' + (className ? " " + className : "") + '" data-action="' + action + '" title="' + label + '" aria-label="' + label + '"' +
 			(attrs || "") + ">" + icon(name) + "</button>"
 		);
 	}
+	// closeButton returns the shared modal close button markup.
 	function closeButton() {
 		return '<button type="button" class="icon-btn sm" data-close aria-label="Close">' + icon("x") + "</button>";
 	}
+	// groupOf maps an entry to its icon/file group.
 	function groupOf(entry) {
 		if (entry.kind === "dir" || entry.kind === "parent") {
 			return entry.kind;
@@ -206,10 +217,12 @@
 
 		return "file";
 	}
+	// typeOf returns the icon name and CSS class for an entry.
 	function typeOf(entry) {
 		var group = groupOf(entry);
 		return TYPE_ICONS[group] || TYPE_ICONS.file;
 	}
+	// formatSize formats a byte count using binary units.
 	function formatSize(bytes) {
 		if (!bytes) {
 			return "0 B";
@@ -226,6 +239,7 @@
 
 		return (index === 0 ? String(value) : value.toFixed(1)) + " " + units[index];
 	}
+	// formatDate formats a Unix timestamp as a short date.
 	function formatDate(unix) {
 		return new Date(unix * 1000).toLocaleDateString(LOCALE, {
 			year: "numeric",
@@ -233,6 +247,7 @@
 			day: "2-digit"
 		});
 	}
+	// formatFull formats a Unix timestamp as a full date and time.
 	function formatFull(unix) {
 		return new Date(unix * 1000).toLocaleString(LOCALE, {
 			year: "numeric",
@@ -244,6 +259,7 @@
 			hour12: false
 		});
 	}
+	// visibleEntries returns entries sorted with folders first.
 	function visibleEntries() {
 		var entries = state.entries.slice();
 
@@ -271,18 +287,22 @@
 
 		return entries;
 	}
+	// selected returns the names of selected entries.
 	function selected() {
 		return Object.keys(state.selection);
 	}
+	// plural picks singular or plural wording for a count.
 	function plural(count, singular, many) {
 		return count === 1 ? singular : many;
 	}
+	// findEntry finds an entry by name in the current listing.
 	function findEntry(name) {
 		return state.entries.find(function (entry) {
 			return entry.name === name;
 		});
 	}
 
+	// openMenu opens and positions the row action menu.
 	function openMenu(button) {
 		var name = button.dataset.menu;
 		var entry = findEntry(name);
@@ -338,6 +358,7 @@
 		menu.style.left = Math.max(minLeft, Math.min(left, maxLeft)) + "px";
 		menu.style.top = Math.max(minTop, Math.min(top, maxTop)) + "px";
 	}
+	// closeMenu removes the row action menu.
 	function closeMenu() {
 		var menu = document.getElementById("row-menu");
 
@@ -345,6 +366,7 @@
 			menu.remove();
 		}
 	}
+	// toast shows a transient success or error toast.
 	function toast(type, message) {
 		var element = document.createElement("div");
 		element.className = "toast " + type;
@@ -358,6 +380,7 @@
 			}, 220);
 		}, 3600);
 	}
+	// openModal renders a modal dialog and focuses its first field.
 	function openModal(html, className) {
 		closeModal();
 
@@ -378,6 +401,7 @@
 			}, 30);
 		}
 	}
+	// closeModal closes the modal and runs its close hook.
 	function closeModal() {
 		modalRoot.innerHTML = "";
 		document.body.classList.remove("modal-open");
@@ -388,6 +412,7 @@
 			hook();
 		}
 	}
+	// formDialog opens the shared single-field form dialog.
 	function formDialog(options) {
 		openModal(
 			'<form id="dialog-form" novalidate>' +
@@ -417,6 +442,7 @@
 	}
 
 
+	// api calls a JSON API endpoint and rejects on HTTP errors.
 	function api(path, options) {
 		options = options || {};
 
@@ -441,6 +467,7 @@
 				});
 		});
 	}
+	// refresh reloads the current directory listing from the server.
 	function refresh() {
 		var button = document.getElementById("refresh-btn");
 		var spinner = button ? button.querySelector("svg") : null;
@@ -475,6 +502,7 @@
 				}
 			});
 	}
+	// handleError shows an error toast or handles an expired session.
 	function handleError(error) {
 		if (error.status === 401) {
 			state.authenticated = false;
@@ -492,9 +520,11 @@
 
 		toast("error", error.message || String(error));
 	}
+	// setFormError sets or clears a form error message.
 	function setFormError(element, message) {
 		element.innerHTML = message ? "<p>" + esc(message) + "</p>" : "";
 	}
+	// send submits a JSON mutation, closes the dialog, and refreshes.
 	function send(url, body, message, errorElement) {
 		setFormError(errorElement, "");
 
@@ -515,6 +545,7 @@
 	}
 
 
+	// selectMarkup returns the row checkbox markup for selection mode.
 	function selectMarkup(entry) {
 		if (!state.selecting || entry.kind === "parent") {
 			return "";
@@ -524,6 +555,7 @@
 	}
 	// rendering
 
+	// renderCrumbs renders the breadcrumb navigation.
 	function renderCrumbs() {
 		var crumbs = state.crumbs
 			.map(function (crumb, index) {
@@ -545,6 +577,7 @@
 
 		crumbsRoot.innerHTML = crumbs;
 	}
+	// renderTopbar renders the brand, refresh, theme, and auth controls.
 	function renderTopbar() {
 		var authMarkup = state.authenticated
 			? '<button class="btn" id="logout-btn" title="Sign out" aria-label="Sign out">' + icon("logout") + "<span>Sign out</span></button>"
@@ -564,6 +597,7 @@
 			"</div>" +
 			"</div>";
 	}
+	// confirmLogout opens the sign-out confirmation dialog.
 	function confirmLogout() {
 		openModal(
 			'<div class="dialog-head"><h2>Sign out?</h2>' +
@@ -578,6 +612,7 @@
 			logout();
 		});
 	}
+	// renderSummary renders the folder toolbar and batch selection bar.
 	function renderSummary() {
 		barRoot.classList.toggle("selecting", state.selecting);
 
@@ -606,6 +641,7 @@
 		summaryRoot.innerHTML = batch;
 		summaryActions.innerHTML = tools;
 	}
+	// renderListing renders the current listing or an empty state.
 	function renderListing() {
 		var entries = visibleEntries();
 
@@ -637,9 +673,11 @@
 		listing.innerHTML = tableMarkup(entries);
 
 	}
+	// tableMarkup returns the table markup for the visible entries.
 	function tableMarkup(entries) {
 		var sorted = state.sort;
 
+		// header returns one sortable column header.
 		function header(key, label, className) {
 			var isSorted = sorted.key === key;
 			var classes = "th col-" + className + (isSorted ? " sorted" : "") + (isSorted && sorted.dir < 0 ? " desc" : "");
@@ -667,6 +705,7 @@
 			"</div>"
 		);
 	}
+	// allSelected reports whether all visible entries are selected.
 	function allSelected(entries) {
 		return (
 			entries.length > 0 &&
@@ -675,11 +714,13 @@
 			})
 		);
 	}
+	// selectAllMarkup returns the select-all checkbox markup.
 	function selectAllMarkup(entries) {
 		var checked = allSelected(entries);
 
 		return '<input type="checkbox" id="select-all" aria-label="Select all"' + (checked ? " checked" : "") + ">";
 	}
+	// rowMarkup returns one listing row as a link plus actions cell.
 	function rowMarkup(entry) {
 		var type = typeOf(entry);
 		var size = entry.kind === "file" ? formatSize(entry.size) : "—";
@@ -703,6 +744,7 @@
 			"</div>"
 		);
 	}
+	// menuMarkup returns the row action button when available.
 	function menuMarkup(entry) {
 		if (state.selecting || entry.kind === "parent") {
 			return "";
@@ -710,6 +752,7 @@
 
 		return '<button class="row-action" data-menu="' + esc(entry.name) + '" title="More" aria-label="More">' + icon("more") + "</button>";
 	}
+	// renderFooter renders the auth status footer.
 	function renderFooter() {
 		var status = state.authenticated ? '<span class="status-dot" title="Signed in"></span>' : '<span class="status-dot locked" title="Not signed in"></span>';
 		var location = state.authenticated ? "signed in as: " + esc(state.username) : "sign in to manage files";
@@ -718,11 +761,13 @@
 			'<div class="footer-side">' + status + '<span class="mono">' + location + "</span></div>";
 	}
 
+	// renderBody renders the summary and listing.
 	function renderBody() {
 		renderSummary();
 		renderListing();
 	}
 
+	// renderPage renders the full page shell.
 	function renderPage() {
 		renderTopbar();
 		renderCrumbs();
@@ -733,6 +778,7 @@
 
 	// selection
 
+	// toggleSelection toggles selection mode and clears selection when leaving.
 	function toggleSelection() {
 		state.selecting = !state.selecting;
 
@@ -793,6 +839,7 @@
 			downloadEntry(entry);
 		}
 	};
+	// handleAction dispatches toolbar and row actions by name.
 	function handleAction(action, name) {
 		var run = shellActions[action];
 
@@ -813,6 +860,7 @@
 			run(entry);
 		}
 	}
+	// syncSelectAll syncs the select-all checkbox state.
 	function syncSelectAll() {
 		var checkbox = document.getElementById("select-all");
 
@@ -828,6 +876,7 @@
 		checkbox.checked = entries.length > 0 && picked === entries.length;
 		checkbox.indeterminate = picked > 0 && picked < entries.length;
 	}
+	// markRow updates one row's selected state and checkbox.
 	function markRow(item, selected) {
 		item.classList.toggle("selected", selected);
 
@@ -837,6 +886,7 @@
 			checkbox.checked = selected;
 		}
 	}
+	// markRows updates the selected state for rows with a given name.
 	function markRows(name, selected) {
 		listing.querySelectorAll(".row[data-name]").forEach(function (item) {
 			if (item.dataset.name === name) {
@@ -844,6 +894,7 @@
 			}
 		});
 	}
+	// setSelected sets one entry's selection and refreshes the UI.
 	function setSelected(name, selected) {
 		if (selected) {
 			state.selection[name] = true;
@@ -855,9 +906,11 @@
 		syncSelectAll();
 		renderSummary();
 	}
+	// toggleSelect toggles one entry's selection.
 	function toggleSelect(name) {
 		setSelected(name, !state.selection[name]);
 	}
+	// toggleSelectAll selects or clears all visible entries.
 	function toggleSelectAll() {
 		var entries = visibleEntries();
 		var all = allSelected(entries);
@@ -877,6 +930,7 @@
 		syncSelectAll();
 		renderSummary();
 	}
+	// toggleSort cycles the sort column/direction and re-renders.
 	function toggleSort(key) {
 		if (state.sort.key === key) {
 			state.sort.dir *= -1;
@@ -887,6 +941,7 @@
 		localStorage.setItem("next-index-sort", JSON.stringify(state.sort));
 		renderListing();
 	}
+	// flipTheme toggles between light and dark, remembering the choice.
 	function flipTheme() {
 		var next = currentTheme() === "dark" ? "light" : "dark";
 
@@ -900,6 +955,7 @@
 
 		applyTheme();
 	}
+	// toggleTheme toggles the theme and redraws the theme button.
 	function toggleTheme() {
 		flipTheme();
 		renderTopbar();
@@ -907,6 +963,7 @@
 
 	// auth
 
+	// loginFormMarkup returns the login form markup.
 	function loginFormMarkup(closable) {
 		return (
 			'<form id="login-form" novalidate aria-label="Sign in">' +
@@ -928,6 +985,7 @@
 		);
 	}
 
+	// bindLoginForm wires the login form and password reveal button.
 	function bindLoginForm() {
 		var form = document.getElementById("login-form");
 		var errorElement = document.getElementById("login-error");
@@ -999,6 +1057,7 @@
 		});
 	}
 
+	// openLogin opens the login dialog when needed.
 	function openLogin() {
 		if (state.authenticated) {
 			return;
@@ -1008,6 +1067,7 @@
 		bindLoginForm();
 	}
 
+	// renderLoginScreen renders the full-page login screen.
 	function renderLoginScreen() {
 		document.body.classList.add("login-page");
 		topbar.innerHTML = "";
@@ -1032,6 +1092,7 @@
 		});
 	}
 
+	// logout signs out and refreshes the page.
 	function logout() {
 		api("/@next-index/api/logout", { method: "POST" })
 			.catch(function () {
@@ -1052,6 +1113,7 @@
 	}
 	// dialogs
 
+	// openMkdir opens the new-folder dialog.
 	function openMkdir() {
 		if (!state.authenticated) {
 			openLogin();
@@ -1074,11 +1136,13 @@
 			}
 		});
 	}
+	// downloadEntry starts a file or folder download.
 	function downloadEntry(entry) {
 		var url = new URL(entry.href, window.location.href);
 		url.searchParams.set("download", "1");
 		window.location.href = url.href;
 	}
+	// openDetails opens the entry details dialog.
 	function openDetails(entry) {
 		var rows = [
 			["Name", esc(entry.name)],
@@ -1117,6 +1181,7 @@
 			});
 		}
 	}
+	// openRename opens the rename dialog.
 	function openRename(entry) {
 		if (!state.authenticated) {
 			openLogin();
@@ -1148,6 +1213,7 @@
 
 		input.select();
 	}
+	// openTransfer opens the copy or move dialog.
 	function openTransfer(kind, names) {
 		if (!names.length) {
 			return;
@@ -1188,6 +1254,7 @@
 
 		input.setSelectionRange(input.value.length, input.value.length);
 	}
+	// openDelete opens the delete confirmation dialog.
 	function openDelete(names) {
 		if (!names.length) {
 			return;
@@ -1249,6 +1316,7 @@
 
 	// upload
 
+	// openUpload opens the upload dialog and wires file selection.
 	function openUpload() {
 		if (!state.authenticated) {
 			openLogin();
@@ -1312,6 +1380,7 @@
 
 		renderUploadFiles();
 
+		// addUploads adds valid files from a FileList to the upload queue.
 		function addUploads(files) {
 			if (!files || files.length === 0) {
 				return;
@@ -1339,6 +1408,7 @@
 			renderUploadFiles();
 		}
 	}
+	// cancelUploads aborts in-flight uploads when the dialog closes.
 	function cancelUploads() {
 		if (!state.uploading) {
 			return;
@@ -1353,6 +1423,7 @@
 
 		activeUploads = [];
 	}
+	// renderUploadFiles renders the upload queue and progress rows.
 	function renderUploadFiles() {
 		var fileList = document.getElementById("file-list");
 		var startButton = document.getElementById("start-upload");
@@ -1385,6 +1456,7 @@
 		startButton.disabled = state.uploads.length === 0 || state.uploading;
 		startButton.textContent = state.uploading ? "Uploading…" : "Upload";
 	}
+	// startUpload uploads queued files one at a time and refreshes.
 	function startUpload() {
 		if (state.uploading || state.uploads.length === 0) {
 			return;
@@ -1500,12 +1572,14 @@
 			refresh();
 		});
 	}
+	// uploadFile uploads one file with progress via XMLHttpRequest.
 	function uploadFile(file, targetPath, overwrite, onProgress) {
 		return new Promise(function (resolve, reject) {
 			var request = new XMLHttpRequest();
 			var settled = false;
 			var query = "?path=" + encodeURIComponent(targetPath) + (overwrite ? "&overwrite=1" : "");
 
+			// settle settles the upload promise once and unregisters the request.
 			function settle(fn, value) {
 				if (settled) {
 					return;
@@ -1565,6 +1639,7 @@
 	}
 	// events
 
+	// bindEvents registers delegated click and keyboard handlers.
 	function bindEvents() {
 		topbar.addEventListener("click", function (event) {
 			var button = event.target.closest("button");

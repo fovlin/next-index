@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"html/template"
@@ -29,43 +30,63 @@ type asset struct {
 	body        []byte
 	gzipped     []byte
 	contentType string
+	hash        string
 }
 
 type Server struct {
-	Config   Config
-	Root     string
-	Assets   map[string]asset
-	Sessions *sessionStore
-	Limiter  *loginLimiter
-	Template *template.Template
-	FsMutex  sync.Mutex
-	Quiet    bool
+	Config           Config
+	Root             string
+	Assets           map[string]asset
+	Sessions         *sessionStore
+	Limiter          *loginLimiter
+	Template         *template.Template
+	FsMutex          sync.Mutex
+	Quiet            bool
+	protectedFolders []string
 }
 
-func newServer(cfg Config, root string) (*Server, error) {
+func newServer(cfg Config, root string, assetDir string) (*Server, error) {
 	pageTemplate, err := template.ParseFS(webAssets, "web/index.html")
 	if err != nil {
 		return nil, fmt.Errorf("parse page template: %w", err)
 	}
 
-	assets, err := loadAssets()
+	assets, err := loadAssets(assetDir)
 	if err != nil {
 		return nil, fmt.Errorf("load assets: %w", err)
 	}
 
+	protected := make([]string, 0, len(cfg.EncryptedFolders))
+
+	for _, folder := range cfg.EncryptedFolders {
+		protected = append(protected, cleanURLPath(folder))
+	}
+
 	return &Server{
-		Config:   cfg,
-		Assets:   assets,
-		Root:     root,
-		Sessions: newSessionStore(sessionDuration),
-		Limiter:  newLoginLimiter(5, 5*time.Minute),
-		Template: pageTemplate,
-		Quiet:    quietFlag,
+		Config:           cfg,
+		Assets:           assets,
+		Root:             root,
+		Sessions:         newSessionStore(sessionDuration),
+		Limiter:          newLoginLimiter(5, 5*time.Minute),
+		Template:         pageTemplate,
+		protectedFolders: protected,
 	}, nil
 }
 
 func (server *Server) loginRequired(r *http.Request) bool {
-	return server.Config.ForceLogin && !server.authenticated(r)
+	return !server.authenticated(r) && (server.Config.ForceLogin || server.protectedPath(r.URL.Path))
+}
+
+func (server *Server) protectedPath(urlPath string) bool {
+	cleaned := cleanURLPath(urlPath)
+
+	for _, folder := range server.protectedFolders {
+		if folder == "" || cleaned == folder || strings.HasPrefix(cleaned, folder+"/") {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (server *Server) handler() http.Handler {
@@ -98,10 +119,10 @@ func (server *Server) wrap(next http.Handler) http.Handler {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 
 		origin := r.Header.Get("Origin")
-		allowed := config.AllowOrigin != ""
+		allowed := server.Config.AllowOrigin != ""
 
 		if allowed {
-			w.Header().Set("Access-Control-Allow-Origin", config.AllowOrigin)
+			w.Header().Set("Access-Control-Allow-Origin", server.Config.AllowOrigin)
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
 			w.Header().Add("Vary", "Origin")
 		}
@@ -149,20 +170,52 @@ func (server *Server) serveAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	body := item.body
+	encoding := ""
+
+	if item.gzipped != nil && acceptsGzip(r.Header.Get("Accept-Encoding")) {
+		body = item.gzipped
+		encoding = "-gzip"
+		w.Header().Set("Content-Encoding", "gzip")
+	}
+
+	etag := `"` + item.hash + encoding + `"`
+
 	w.Header().Set("Content-Type", item.contentType)
 	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("ETag", etag)
 	w.Header().Add("Vary", "Accept-Encoding")
 
-	if item.gzipped == nil || !acceptsGzip(r.Header.Get("Accept-Encoding")) {
-		w.Write(item.body)
+	if etagMatches(r.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
 		return
 	}
 
-	w.Header().Set("Content-Encoding", "gzip")
-	w.Write(item.gzipped)
+	w.Write(body)
 }
 
-func loadAssets() (map[string]asset, error) {
+func etagMatches(header string, etag string) bool {
+	if header == "" {
+		return false
+	}
+
+	for _, value := range strings.Split(header, ",") {
+		value = strings.TrimSpace(value)
+
+		if value == "*" || value == etag {
+			return true
+		}
+	}
+
+	return false
+}
+
+var overridableAssets = map[string]bool{
+	"theme.css":   true,
+	"favicon.svg": true,
+}
+
+func loadAssets(assetDir string) (map[string]asset, error) {
 	items := make(map[string]asset)
 
 	err := fs.WalkDir(webAssets, "web", func(name string, entry fs.DirEntry, err error) error {
@@ -175,32 +228,85 @@ func loadAssets() (map[string]asset, error) {
 			return err
 		}
 
-		item := asset{
-			body:        body,
-			contentType: mime.TypeByExtension(path.Ext(name)),
+		return addAsset(items, strings.TrimPrefix(name, "web/"), body)
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if assetDir == "" {
+		return items, nil
+	}
+
+	info, err := os.Stat(assetDir)
+	if os.IsNotExist(err) {
+		return items, nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	if !info.IsDir() {
+		return nil, fmt.Errorf("asset path is not a directory: %v", assetDir)
+	}
+
+	err = filepath.WalkDir(assetDir, func(current string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
 		}
 
-		if compressible(path.Ext(name)) {
-			var buffer bytes.Buffer
-			writer := gzip.NewWriter(&buffer)
-
-			if _, err := writer.Write(body); err != nil {
-				return err
-			}
-
-			if err := writer.Close(); err != nil {
-				return err
-			}
-
-			item.gzipped = buffer.Bytes()
+		relative, err := filepath.Rel(assetDir, current)
+		if err != nil {
+			return err
 		}
 
-		items[strings.TrimPrefix(name, "web/")] = item
+		name := filepath.ToSlash(relative)
 
-		return nil
+		if _, exists := items[name]; exists && !overridableAssets[name] {
+			return nil
+		}
+
+		body, err := os.ReadFile(current)
+		if err != nil {
+			return err
+		}
+
+		return addAsset(items, name, body)
 	})
 
 	return items, err
+}
+
+func addAsset(items map[string]asset, name string, body []byte) error {
+	extension := path.Ext(name)
+
+	sum := sha256.Sum256(body)
+
+	item := asset{
+		body:        body,
+		contentType: mime.TypeByExtension(extension),
+		hash:        fmt.Sprintf("%x", sum),
+	}
+
+	if compressible(extension) {
+		var buffer bytes.Buffer
+		writer := gzip.NewWriter(&buffer)
+
+		if _, err := writer.Write(body); err != nil {
+			return err
+		}
+
+		if err := writer.Close(); err != nil {
+			return err
+		}
+
+		item.gzipped = buffer.Bytes()
+	}
+
+	items[name] = item
+
+	return nil
 }
 
 func compressible(extension string) bool {
@@ -232,9 +338,13 @@ func acceptsGzip(header string) bool {
 	return false
 }
 
+func cleanURLPath(value string) string {
+	value = strings.ReplaceAll(value, "\\", "/")
+	return strings.Trim(path.Clean("/"+strings.TrimPrefix(value, "/")), "/")
+}
+
 func (server *Server) resolveUrlPath(urlPath string) (string, error) {
-	cleaned := path.Clean("/" + strings.TrimPrefix(urlPath, "/"))
-	fsPath := filepath.Join(server.Root, filepath.FromSlash(cleaned))
+	fsPath := filepath.Join(server.Root, filepath.FromSlash(cleanURLPath(urlPath)))
 
 	relative, err := filepath.Rel(server.Root, fsPath)
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {

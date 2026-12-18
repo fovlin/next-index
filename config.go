@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 
 	"acovia.net/record"
 	"golang.org/x/term"
@@ -14,7 +15,7 @@ import (
 const (
 	configFileName = ".next_index.json"
 
-	defaultRoot        = "./"
+	defaultRoot        = "public"
 	defaultAddr        = "0.0.0.0"
 	defaultPort        = 8080
 	defaultTitle       = "NEXT_INDEX"
@@ -23,61 +24,161 @@ const (
 )
 
 type Config struct {
-	Root        string `json:"root"`
-	Addr        string `json:"addr"`
-	Port        int    `json:"port"`
-	Title       string `json:"title"`
-	Username    string `json:"username"`
-	Password    string `json:"password"`
-	EnableTLS   bool   `json:"enable_tls"`
-	TLSCert     string `json:"tls_cert"`
-	TLSKey      string `json:"tls_key"`
-	MaxUploadMB int64  `json:"max_upload_mb"`
-	ForceLogin  bool   `json:"force_login"`
-	AllowOrigin string `json:"allow_origin"`
+	Root             string   `json:"root"`
+	Addr             string   `json:"addr"`
+	Port             int      `json:"port"`
+	Title            string   `json:"title"`
+	Username         string   `json:"username"`
+	Password         string   `json:"password"`
+	EnableTLS        bool     `json:"enable_tls"`
+	TLSCert          string   `json:"tls_cert"`
+	TLSKey           string   `json:"tls_key"`
+	MaxUploadMB      int64    `json:"max_upload_mb"`
+	ForceLogin       bool     `json:"force_login"`
+	AllowOrigin      string   `json:"allow_origin"`
+	EncryptedFolders []string `json:"encrypted_folders"`
 }
 
-var (
-	configPath string
-	config     Config
-)
+type Workspace struct {
+	Dir        string
+	ConfigPath string
+	Config     Config
+}
 
 func defaultConfig() Config {
 	return Config{
-		Root:        defaultRoot,
-		Addr:        defaultAddr,
-		Port:        defaultPort,
-		Title:       defaultTitle,
-		MaxUploadMB: defaultMaxUploadMB,
+		Root:             defaultRoot,
+		Addr:             defaultAddr,
+		Port:             defaultPort,
+		Title:            defaultTitle,
+		Username:         defaultUsername,
+		MaxUploadMB:      defaultMaxUploadMB,
+		EncryptedFolders: []string{},
 	}
 }
 
-func initConfigPath() error {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		return fmt.Errorf("load user directory: %w", err)
-	}
-
-	configPath = filepath.Join(homeDir, configFileName)
-
-	return nil
-}
-
-func loadConfig() error {
-	data, err := os.ReadFile(configPath)
-
-	if os.IsNotExist(err) {
-		configChanged = true
-		config = defaultConfig()
-	} else if err != nil {
-		return fmt.Errorf("read config file: %w", err)
-	} else {
-		if err := json.Unmarshal(data, &config); err != nil {
-			return fmt.Errorf("parse config file %v: %w", configPath, err)
+func resolveWorkDir(value string) (string, error) {
+	if value == "" {
+		var err error
+		value, err = os.Getwd()
+		if err != nil {
+			return "", fmt.Errorf("working directory: %w", err)
 		}
 	}
 
-	config.normalize()
+	absolute, err := filepath.Abs(expandHome(value))
+	if err != nil {
+		return "", fmt.Errorf("working directory: %w", err)
+	}
+
+	return absolute, nil
+}
+
+func expandHome(value string) string {
+	if value != "~" && !strings.HasPrefix(value, "~/") {
+		return value
+	}
+
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		return value
+	}
+
+	return filepath.Join(homeDir, strings.TrimPrefix(value, "~"))
+}
+
+func loadWorkspace(dir string) (*Workspace, error) {
+	absolute, err := resolveWorkDir(dir)
+	if err != nil {
+		return nil, err
+	}
+
+	workspace := &Workspace{
+		Dir:        absolute,
+		ConfigPath: filepath.Join(absolute, configFileName),
+	}
+
+	data, err := os.ReadFile(workspace.ConfigPath)
+	if os.IsNotExist(err) {
+		return nil, fmt.Errorf("config file not found: %v (run `next-index init`)", workspace.ConfigPath)
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("read config file: %w", err)
+	}
+
+	cfg := defaultConfig()
+
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return nil, fmt.Errorf("parse config file %v: %w", workspace.ConfigPath, err)
+	}
+
+	cfg.normalize()
+	workspace.Config = cfg
+
+	return workspace, nil
+}
+
+func (workspace *Workspace) AssetsDir() string {
+	return filepath.Join(workspace.Dir, "web")
+}
+
+func (workspace *Workspace) RuntimeConfig() (Config, error) {
+	cfg := workspace.Config
+	cfg.Root = resolvePath(workspace.Dir, cfg.Root)
+	cfg.TLSCert = resolvePath(workspace.Dir, cfg.TLSCert)
+	cfg.TLSKey = resolvePath(workspace.Dir, cfg.TLSKey)
+
+	if err := cfg.validate(); err != nil {
+		return Config{}, err
+	}
+
+	return cfg, nil
+}
+
+func (workspace *Workspace) Save() error {
+	return writeConfigFile(workspace.ConfigPath, workspace.Config)
+}
+
+func resolvePath(workDir string, value string) string {
+	if value == "" {
+		return ""
+	}
+
+	if filepath.IsAbs(value) {
+		return filepath.Clean(value)
+	}
+
+	return filepath.Join(workDir, value)
+}
+
+func (config Config) validate() error {
+	info, err := os.Stat(config.Root)
+	if err != nil {
+		return err
+	}
+
+	if !info.IsDir() {
+		return fmt.Errorf("root is not a directory: %v", config.Root)
+	}
+
+	if config.Password == "" {
+		return fmt.Errorf("no password is set: run `next-index passwd` to choose one")
+	}
+
+	if config.EnableTLS {
+		if config.TLSCert == "" || config.TLSKey == "" {
+			return fmt.Errorf("tls is enabled but the certificate or key is missing from the config")
+		}
+
+		if _, err := os.Stat(config.TLSCert); err != nil {
+			return fmt.Errorf("tls certificate: %w", err)
+		}
+
+		if _, err := os.Stat(config.TLSKey); err != nil {
+			return fmt.Errorf("tls key: %w", err)
+		}
+	}
 
 	return nil
 }
@@ -85,53 +186,42 @@ func loadConfig() error {
 func (config *Config) normalize() {
 	if config.Root == "" {
 		config.Root = defaultRoot
-		configChanged = true
 	}
 
 	if config.Addr == "" {
 		config.Addr = defaultAddr
-		configChanged = true
 	}
 
 	if config.Port <= 0 || config.Port > 65535 {
 		config.Port = defaultPort
-		configChanged = true
 	}
 
 	if config.Username == "" {
 		config.Username = defaultUsername
-		configChanged = true
 	}
 
 	if config.Title == "" {
 		config.Title = defaultTitle
-		configChanged = true
 	}
 
 	if config.MaxUploadMB < 0 {
 		config.MaxUploadMB = 0
-		configChanged = true
 	}
 
 	if config.MaxUploadMB > 1<<20 {
 		config.MaxUploadMB = 1 << 20
-		configChanged = true
 	}
 }
 
-func saveConfig() error {
-	data, err := json.MarshalIndent(config, "", "  ")
+func writeConfigFile(targetPath string, cfg Config) error {
+	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode config: %w", err)
 	}
 
 	data = append(data, '\n')
 
-	return writeConfigFile(data)
-}
-
-func writeConfigFile(data []byte) error {
-	dir := filepath.Dir(configPath)
+	dir := filepath.Dir(targetPath)
 
 	temp, err := os.CreateTemp(dir, ".next_index-*.tmp")
 	if err != nil {
@@ -160,7 +250,7 @@ func writeConfigFile(data []byte) error {
 		return fmt.Errorf("close config file: %w", err)
 	}
 
-	if err := os.Rename(tempPath, configPath); err != nil {
+	if err := os.Rename(tempPath, targetPath); err != nil {
 		os.Remove(tempPath)
 		return fmt.Errorf("save config file: %w", err)
 	}
@@ -168,70 +258,7 @@ func writeConfigFile(data []byte) error {
 	return nil
 }
 
-func (config Config) masked() Config {
-	if config.Password != "" {
-		config.Password = "***"
-	}
-
-	return config
-}
-
-func setConfig() error {
-	if configChanged {
-		if err := saveConfig(); err != nil {
-			return err
-		}
-
-		return nil
-	}
-
-	data, err := json.MarshalIndent(config.masked(), "", "  ")
-	if err != nil {
-		return err
-	}
-
-	record.Print(string(data))
-	record.Println()
-
-	return nil
-}
-
-func unsetConfig() error {
-	if len(subCmdArgs) < 1 {
-		record.Error("usage: next-index unset <field>")
-	}
-
-	data, err := os.ReadFile(configPath)
-	if err != nil {
-		return fmt.Errorf("read config file: %w", err)
-	}
-
-	var stored map[string]any
-
-	if err := json.Unmarshal(data, &stored); err != nil {
-		return fmt.Errorf("decode config file: %w", err)
-	}
-
-	if _, ok := stored[subCmdArgs[0]]; !ok {
-		return fmt.Errorf("no such field: %v", subCmdArgs[0])
-	}
-
-	delete(stored, subCmdArgs[0])
-
-	remaining, err := json.Marshal(stored)
-	if err != nil {
-		return fmt.Errorf("encode config file: %w", err)
-	}
-
-	config = defaultConfig()
-
-	if err := json.Unmarshal(remaining, &config); err != nil {
-		return fmt.Errorf("decode config file: %w", err)
-	}
-
-	return saveConfig()
-}
-func setPassword() error {
+func setPassword(workspace *Workspace) error {
 	password, err := readPassword("new password: ")
 	if err != nil {
 		return err
@@ -254,10 +281,9 @@ func setPassword() error {
 		record.Warn("this password is shorter than 8 characters")
 	}
 
-	config.Password = hashPassword(password)
-	configChanged = true
+	workspace.Config.Password = hashPassword(password)
 
-	if err := saveConfig(); err != nil {
+	if err := workspace.Save(); err != nil {
 		return err
 	}
 

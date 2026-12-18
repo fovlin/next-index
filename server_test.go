@@ -41,7 +41,7 @@ func newTestEnv(t *testing.T, cfg Config) *testEnv {
 
 	root := t.TempDir()
 
-	server, err := newServer(cfg, root)
+	server, err := newServer(cfg, root, "")
 	if err != nil {
 		t.Fatalf("newServer: %v", err)
 	}
@@ -442,6 +442,204 @@ func TestForceLoginNeedsASession(t *testing.T) {
 
 	if resp := env.get("/@next-index/api/list?path=/", cookie); resp.StatusCode != http.StatusOK {
 		t.Fatalf("signed-in list status = %d, want 200", resp.StatusCode)
+	}
+}
+
+func TestEncryptedFolderNeedsLogin(t *testing.T) {
+	env := newTestEnv(t, Config{EncryptedFolders: []string{"/secret/"}})
+	env.seed("public.txt", "public")
+	env.seed("secret/a.txt", "hidden")
+	env.seed("secret/sub/b.txt", "deep")
+
+	if resp := env.get("/public.txt", nil); resp.StatusCode != http.StatusOK {
+		t.Fatalf("public file status = %d, want 200", resp.StatusCode)
+	}
+
+	resp := env.get("/@next-index/api/list?path="+url.QueryEscape("/"), nil)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(readBody(t, resp), `"name":"secret"`) {
+		t.Fatalf("root list should show the encrypted folder, status = %d", resp.StatusCode)
+	}
+
+	for _, target := range []string{"/secret/", "/secret/sub/"} {
+		if resp := env.get("/@next-index/api/list?path="+url.QueryEscape(target), nil); resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("anonymous list %s status = %d, want 401", target, resp.StatusCode)
+		}
+	}
+
+	if body := readBody(t, env.get("/secret/a.txt", nil)); strings.Contains(body, "hidden") {
+		t.Fatal("anonymous request received the encrypted file")
+	}
+
+	cookie := env.login()
+
+	for _, target := range []string{"/secret/", "/secret/sub/"} {
+		if resp := env.get("/@next-index/api/list?path="+url.QueryEscape(target), cookie); resp.StatusCode != http.StatusOK {
+			t.Errorf("signed-in list %s status = %d, want 200", target, resp.StatusCode)
+		}
+	}
+
+	if body := readBody(t, env.get("/secret/a.txt", cookie)); body != "hidden" {
+		t.Fatalf("signed-in file body = %q, want hidden", body)
+	}
+}
+
+func TestInitCreatesWorkingDirectory(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "site")
+
+	if err := initWorkdir(target, false); err != nil {
+		t.Fatalf("initWorkdir: %v", err)
+	}
+
+	for _, name := range []string{configFileName, "web/theme.css", "web/favicon.svg"} {
+		if _, err := os.Stat(filepath.Join(target, filepath.FromSlash(name))); err != nil {
+			t.Errorf("missing %s: %v", name, err)
+		}
+	}
+
+	if info, err := os.Stat(filepath.Join(target, "public")); err != nil || !info.IsDir() {
+		t.Fatalf("public directory missing: %v", err)
+	}
+
+	themePath := filepath.Join(target, "web", "theme.css")
+	custom := ":root { --bg: red; }\n"
+	if err := os.WriteFile(themePath, []byte(custom), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := initWorkdir(target, false); err != nil {
+		t.Fatalf("second initWorkdir: %v", err)
+	}
+
+	if data, _ := os.ReadFile(themePath); string(data) != custom {
+		t.Fatal("init overwrote theme.css without --force")
+	}
+
+	if err := initWorkdir(target, true); err != nil {
+		t.Fatalf("forced initWorkdir: %v", err)
+	}
+
+	if data, _ := os.ReadFile(themePath); string(data) == custom || !strings.Contains(string(data), "light-dark") {
+		t.Fatal("forced init did not restore the embedded theme.css")
+	}
+}
+
+func TestWorkspaceResolvesRelativePaths(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "site")
+
+	if err := initWorkdir(dir, false); err != nil {
+		t.Fatalf("initWorkdir: %v", err)
+	}
+
+	workspace, err := loadWorkspace(dir)
+	if err != nil {
+		t.Fatalf("loadWorkspace: %v", err)
+	}
+
+	if _, err := workspace.RuntimeConfig(); err == nil {
+		t.Fatal("RuntimeConfig should reject a missing password")
+	}
+
+	workspace.Config.Password = hashPassword(testPassword)
+
+	if err := workspace.Save(); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	cfg, err := workspace.RuntimeConfig()
+	if err != nil {
+		t.Fatalf("RuntimeConfig: %v", err)
+	}
+
+	if cfg.Root != filepath.Join(dir, "public") {
+		t.Fatalf("resolved root = %q, want %q", cfg.Root, filepath.Join(dir, "public"))
+	}
+
+	if workspace.AssetsDir() != filepath.Join(dir, "web") {
+		t.Fatalf("assets dir = %q, want %q", workspace.AssetsDir(), filepath.Join(dir, "web"))
+	}
+}
+
+func TestAssetETag(t *testing.T) {
+	env := newTestEnv(t, Config{})
+
+	resp := env.get("/@next-index/assets/main.css", nil)
+	etag := resp.Header.Get("ETag")
+
+	if resp.StatusCode != http.StatusOK || etag == "" {
+		t.Fatalf("asset response status = %d, etag = %q", resp.StatusCode, etag)
+	}
+
+	readBody(t, resp)
+
+	req, err := http.NewRequest(http.MethodGet, env.http.URL+"/@next-index/assets/main.css", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req.Header.Set("If-None-Match", etag)
+
+	if resp := env.do(req); resp.StatusCode != http.StatusNotModified {
+		t.Fatalf("conditional asset status = %d, want 304", resp.StatusCode)
+	}
+}
+
+func TestAssetOverridesAndExtraFiles(t *testing.T) {
+	root := t.TempDir()
+	assetDir := filepath.Join(t.TempDir(), "web")
+
+	if err := os.MkdirAll(assetDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(assetDir, "theme.css"), []byte(":root { --bg: #123456; }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(assetDir, "bg.png"), []byte("pngdata"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(assetDir, "main.css"), []byte("/* should-not-appear */\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := Config{Username: "admin", Password: hashPassword(testPassword), MaxUploadMB: 8}
+
+	server, err := newServer(cfg, root, assetDir)
+	if err != nil {
+		t.Fatalf("newServer: %v", err)
+	}
+
+	server.Quiet = true
+	ts := httptest.NewServer(server.handler())
+	t.Cleanup(ts.Close)
+
+	fetch := func(path string) string {
+		t.Helper()
+
+		resp, err := http.Get(ts.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s status = %d, want 200", path, resp.StatusCode)
+		}
+
+		return readBody(t, resp)
+	}
+
+	if body := fetch("/@next-index/assets/theme.css"); !strings.Contains(body, "#123456") {
+		t.Fatalf("theme.css was not overridden: %q", body)
+	}
+
+	if body := fetch("/@next-index/assets/bg.png"); body != "pngdata" {
+		t.Fatalf("extra asset body = %q", body)
+	}
+
+	if body := fetch("/@next-index/assets/main.css"); strings.Contains(body, "should-not-appear") {
+		t.Fatal("workdir main.css should not override the embedded stylesheet")
 	}
 }
 

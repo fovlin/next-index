@@ -115,6 +115,11 @@ func (server *Server) handleList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if server.protectedPath(r.URL.Query().Get("path")) && !server.authenticated(r) {
+		server.apiError(w, http.StatusUnauthorized, "sign in to list files")
+		return
+	}
+
 	list, err := server.buildListing(fsPath)
 	if err != nil {
 		server.failAPI(w, err)

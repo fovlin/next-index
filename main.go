@@ -5,8 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
-	"strings"
 
 	"acovia.net/opt"
 	"acovia.net/record"
@@ -14,94 +12,32 @@ import (
 
 const version = "1.0.5"
 
-var (
-	cmdMap map[string]CmdFunc
-
-	cmd        string
-	subCmdArgs []string
-
-	addrFlag          string
-	portFlag          string
-	rootFlag          string
-	userFlag          string
-	allowOriginFlag   string
-	upfileMaxSizeFlag string
-	titleFlag         string
-	tlsFlag           bool
-	tlsCertFlag       string
-	tlsKeyFlag        string
-	forceLoginFlag    bool
-	quietFlag         bool
-	server            *Server
-
-	configChanged bool
-)
-
-type CmdFunc struct {
-	Function   func() error
-	LoadConfig bool
+type cliOptions struct {
+	command string
+	args    []string
+	dir     string
+	force   bool
+	quiet   bool
 }
 
 func main() {
-	if err := initProgram(); err != nil {
+	opts, err := parseCLI()
+	if err != nil {
 		record.Error(err)
 	}
 
-	if err := initConfigPath(); err != nil {
-		record.Error(err)
-	}
-
-	function, ok := cmdMap[cmd]
-	if !ok {
-		record.Error("unknown command:", cmd)
-	}
-
-	if function.LoadConfig {
-		if err := loadConfig(); err != nil {
-			record.Error(err)
-		}
-
-		if err := parseFlag(); err != nil {
-			record.Error(err)
-		}
-	}
-
-	if err := function.Function(); err != nil {
+	if err := dispatch(opts); err != nil {
 		record.Error(err)
 	}
 }
 
-func newCmdFunction(loadConfig bool, function func() error) CmdFunc {
-	return CmdFunc{
-		LoadConfig: loadConfig,
-		Function:   function,
-	}
-}
+func parseCLI() (cliOptions, error) {
+	var opts cliOptions
 
-func initProgram() error {
-	cmdMap = map[string]CmdFunc{
-		"run":    newCmdFunction(true, run),
-		"config": newCmdFunction(true, setConfig),
-		"unset":  newCmdFunction(true, unsetConfig),
-		"passwd": newCmdFunction(true, setPassword),
-		"about":  newCmdFunction(false, about),
-		"help":   newCmdFunction(false, help),
-	}
+	opt.StringVar(&opts.dir, "d", "dir", "")
+	opt.BoolSwitch(&opts.force, "", "force")
 
-	opt.StringVar(&addrFlag, "i", "addr", "")
-	opt.StringVar(&portFlag, "p", "port", "")
-	opt.StringVar(&rootFlag, "r", "root", "")
-	opt.StringVar(&userFlag, "u", "user", "")
-	opt.StringVar(&upfileMaxSizeFlag, "x", "max-size", "")
-	opt.StringVar(&allowOriginFlag, "o", "cross-origin", "")
-	opt.StringVar(&titleFlag, "T", "title", "")
-
-	opt.BoolSwitch(&tlsFlag, "s", "tls")
-	opt.StringVar(&tlsCertFlag, "", "tls-cert", "")
-	opt.StringVar(&tlsKeyFlag, "", "tls-key", "")
-	opt.BoolSwitch(&forceLoginFlag, "f", "force-login")
-
-	opt.BoolSwitch(&quietFlag, "q", "quiet")
+	opt.BoolSwitch(&opts.quiet, "q", "quiet")
 	opt.BoolSwitch(&record.EnableColor, "c", "color")
 	opt.BoolSwitch(&record.EnableTimestamp, "t", "time")
 
@@ -116,129 +52,65 @@ func initProgram() error {
 	})
 
 	if err := opt.Parse(); err != nil {
-		return err
+		return opts, err
 	}
 
 	args := opt.Args()
 
 	if len(args) == 0 {
-		cmd = "run"
-		return nil
+		opts.command = "run"
+		return opts, nil
 	}
 
-	if _, ok := cmdMap[args[0]]; ok {
-		cmd = args[0]
-		subCmdArgs = args[1:]
-		return nil
+	opts.command = args[0]
+	opts.args = args[1:]
+
+	switch opts.command {
+	case "run", "init", "passwd", "about", "help":
+		return opts, nil
 	}
 
-	if isDirectory(args[0]) || looksLikePath(args[0]) {
-		cmd = "run"
-		rootFlag = args[0]
-		return nil
-	}
-
-	return fmt.Errorf("unknown command: %v, run `next-index help` for usage", args[0])
+	return opts, fmt.Errorf("unknown command: %v, run `next-index help` for usage", opts.command)
 }
 
-func isDirectory(path string) bool {
-	info, err := os.Stat(path)
-	if err != nil {
-		return false
-	}
-
-	return info.IsDir()
-}
-
-func looksLikePath(value string) bool {
-	return strings.ContainsAny(value, `/\`) || value == "." || value == ".." || strings.HasPrefix(value, "~")
-}
-
-func parseFlag() error {
-	if addrFlag != "" {
-		config.Addr = addrFlag
-		configChanged = true
-	}
-
-	if portFlag != "" {
-		port, err := strconv.Atoi(portFlag)
-		if err != nil || port <= 0 || port > 65535 {
-			return fmt.Errorf("invalid port: %v", portFlag)
-		}
-
-		configChanged = true
-		config.Port = port
-	}
-
-	if rootFlag != "" {
-		rootPath := expandHome(rootFlag)
-
-		absolute, err := filepath.Abs(rootPath)
+func dispatch(opts cliOptions) error {
+	switch opts.command {
+	case "run", "passwd":
+		workspace, err := loadWorkspace(opts.dir)
 		if err != nil {
-			return fmt.Errorf("root: %w", err)
+			return err
 		}
 
-		info, err := os.Stat(absolute)
+		if opts.command == "run" {
+			return run(workspace, opts.quiet)
+		}
+
+		return setPassword(workspace)
+
+	case "init":
+		target := opts.dir
+		if len(opts.args) > 0 {
+			target = opts.args[0]
+		}
+
+		return initWorkdir(target, opts.force)
+
+	case "about":
+		dir, err := resolveWorkDir(opts.dir)
 		if err != nil {
-			return fmt.Errorf("root: %w", err)
+			return err
 		}
 
-		if !info.IsDir() {
-			return fmt.Errorf("root is not a directory: %v", absolute)
-		}
+		return about(filepath.Join(dir, configFileName))
 
-		config.Root = absolute
-		configChanged = true
+	case "help":
+		return help()
 	}
 
-	if userFlag != "" {
-		config.Username = userFlag
-		configChanged = true
-	}
-
-	if upfileMaxSizeFlag != "" {
-		var err error
-		config.MaxUploadMB, err = strconv.ParseInt(upfileMaxSizeFlag, 10, 64)
-		if err != nil {
-			return fmt.Errorf("parse max size option: %w", err)
-		}
-		configChanged = true
-	}
-
-	if tlsFlag {
-		config.EnableTLS = true
-		configChanged = true
-	}
-
-	if tlsCertFlag != "" {
-		config.TLSCert = tlsCertFlag
-		configChanged = true
-	}
-
-	if tlsKeyFlag != "" {
-		config.TLSKey = tlsKeyFlag
-		configChanged = true
-	}
-
-	if forceLoginFlag {
-		config.ForceLogin = true
-		configChanged = true
-	}
-
-	if titleFlag != "" {
-		config.Title = titleFlag
-		configChanged = true
-	}
-
-	if allowOriginFlag != "" {
-		config.AllowOrigin = allowOriginFlag
-		configChanged = true
-	}
-
-	return nil
+	return fmt.Errorf("unknown command: %v", opts.command)
 }
 
-func about() error {
+func about(configPath string) error {
 	record.Println("NEXT_INDEX", version)
 	record.Println("a small, plain web file server with uploads and file management")
 	record.Println("github link: https://github.com/fovlin/next-index")
@@ -259,50 +131,42 @@ func help() error {
 const helpText = `NEXT_INDEX — a small, plain web file server
 
 usage:
-  next-index [command] [options] [root]
+  next-index [command] [options]
 
 commands:
-  run        serve a directory over http (default)
-  config     update the config from flags, or print it
-  unset      remove a field from the config, restoring its default
-  passwd     set a new password (asked twice, never echoed)
+  run        serve the working directory over http (default)
+  init       create a working directory with config and editable assets
+  passwd     set the web password in the working directory config
   about      print build information
   help       print this message
 
 options:
-  -i, --addr <ip>        address for run/config (default: 0.0.0.0)
-  -p, --port <port>      port for run/config (default: 8080)
-  -r, --root <dir>       root directory for run/config
-  -u, --user <name>      username for run/config
-  -x, --max-size <mb>    max upload size in megabytes (default: 1024, 0 for no limit)
-  -T, --title <name>     site title (default: NEXT_INDEX)
-  -s, --tls              serve https, using the certificate and key below
-      --tls-cert <file>  TLS certificate for run/config
-      --tls-key <file>   TLS private key for run/config
-  -f, --force-login      only signed-in visitors can list and download files
+  -d, --dir <dir>        working directory (default: current directory)
+      --force            overwrite generated theme files on init
   -q, --quiet            do not log every request
-  -o, --cross-origin <origin>  exact Origin allowed to call the API (experimental)
   -c, --color            colored log output
   -t, --time             timestamp every log line
       --version          print the version
   -h, --help             print this message
 
 examples:
-  next-index ~/Downloads
-  next-index run -p 9000 -i 127.0.0.1 ./public
-  next-index config -p 9000 -i 127.0.0.1
-  next-index passwd
-  next-index config -r ~/Downloads
-  next-index config -o http://localhost:3000
-  next-index config
+  next-index init mysite
+  next-index --dir mysite passwd
+  next-index --dir mysite run
+  next-index
+
+working directory:
+  .next_index.json stores the root, address, port, credentials, limits and
+  encrypted_folders. Relative paths resolve against the working directory.
+  init also creates public/ for served files and web/theme.css + web/favicon.svg
+  for theme overrides. Extra files in web/ (for example background images) are
+  served under /@next-index/assets/.
 
 config:
-  ~/.next_index.json stores the root, address, port, credentials and limits.
-  The password is stored as a SHA-256 hash.
-  config without flags prints the file; with flags it saves them.
-  run needs a password; set one with "next-index passwd" first.
-  config and passwd create the file on first use; later run flags are not saved.
+  password is stored as a SHA-256 hash; set it with "next-index passwd".
+  encrypted_folders is an array of paths under root that always require sign-in.
+  missing fields are filled with defaults on load.
 
-browsing is public; the username and password are only required to upload
-files or to rename, create and delete them.
+browsing is public except for encrypted_folders; the username and password are
+required to upload files or to rename, create and delete them.
 `
