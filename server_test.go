@@ -145,7 +145,7 @@ func (env *testEnv) upload(dir, name string, data []byte, overwrite bool, cookie
 		env.t.Fatal(err)
 	}
 
-	target := env.http.URL + "/@next-index/api/upload?path=" + url.QueryEscape(dir)
+	target := env.http.URL + "/@next-index/api/upload?dir=" + url.QueryEscape(dir)
 
 	if overwrite {
 		target += "&overwrite=1"
@@ -264,11 +264,11 @@ func TestLoginProtectsTheAPI(t *testing.T) {
 	env.seed("a.txt", "alpha")
 
 	// Browsing is public by design; writing needs a session.
-	if resp := env.get("/@next-index/api/list?path=/", nil); resp.StatusCode != http.StatusOK {
+	if resp := env.get("/@next-index/api/list?dir=/", nil); resp.StatusCode != http.StatusOK {
 		t.Fatalf("anonymous list status = %d, want 200", resp.StatusCode)
 	}
 
-	if resp := env.postJSON("/@next-index/api/mkdir", map[string]string{"path": "/", "name": "nope"}, nil); resp.StatusCode != http.StatusUnauthorized {
+	if resp := env.postJSON("/@next-index/api/mkdir", map[string]string{"dir": "/", "name": "nope"}, nil); resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("anonymous mkdir status = %d, want 401", resp.StatusCode)
 	}
 
@@ -283,7 +283,7 @@ func TestLoginProtectsTheAPI(t *testing.T) {
 
 	cookie := env.login()
 
-	resp = env.get("/@next-index/api/list?path=/", cookie)
+	resp = env.get("/@next-index/api/list?dir=/", cookie)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("signed-in list status = %d, want 200", resp.StatusCode)
 	}
@@ -300,7 +300,7 @@ func TestWriteFlow(t *testing.T) {
 
 	cookie := env.login()
 
-	resp := env.postJSON("/@next-index/api/mkdir", map[string]string{"path": "/", "name": "docs"}, cookie)
+	resp := env.postJSON("/@next-index/api/mkdir", map[string]string{"dir": "/", "name": "docs"}, cookie)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("mkdir status = %d, want 200", resp.StatusCode)
 	}
@@ -309,7 +309,7 @@ func TestWriteFlow(t *testing.T) {
 		t.Fatal("docs was not created")
 	}
 
-	if resp := env.postJSON("/@next-index/api/mkdir", map[string]string{"path": "/", "name": "docs"}, cookie); resp.StatusCode != http.StatusConflict {
+	if resp := env.postJSON("/@next-index/api/mkdir", map[string]string{"dir": "/", "name": "docs"}, cookie); resp.StatusCode != http.StatusConflict {
 		t.Fatalf("duplicate mkdir status = %d, want 409", resp.StatusCode)
 	}
 
@@ -321,7 +321,7 @@ func TestWriteFlow(t *testing.T) {
 		t.Fatal("uploaded.txt was not written")
 	}
 
-	if resp := env.postJSON("/@next-index/api/rename", map[string]string{"path": "/docs", "from": "uploaded.txt", "to": "renamed.txt"}, cookie); resp.StatusCode != http.StatusOK {
+	if resp := env.postJSON("/@next-index/api/rename", map[string]string{"dir": "/docs", "from": "uploaded.txt", "to": "renamed.txt"}, cookie); resp.StatusCode != http.StatusOK {
 		t.Fatalf("rename status = %d, want 200", resp.StatusCode)
 	}
 
@@ -329,7 +329,7 @@ func TestWriteFlow(t *testing.T) {
 		t.Fatal("rename did not move the file")
 	}
 
-	if resp := env.postJSON("/@next-index/api/copy", map[string]any{"path": "/docs", "names": []string{"renamed.txt"}, "to": "/"}, cookie); resp.StatusCode != http.StatusOK {
+	if resp := env.postJSON("/@next-index/api/copy", map[string]any{"from": "/docs", "names": []string{"renamed.txt"}, "to": "/"}, cookie); resp.StatusCode != http.StatusOK {
 		t.Fatalf("copy status = %d, want 200", resp.StatusCode)
 	}
 
@@ -337,11 +337,11 @@ func TestWriteFlow(t *testing.T) {
 		t.Fatal("copy did not create the second file")
 	}
 
-	if resp := env.postJSON("/@next-index/api/delete", map[string]any{"path": "/", "names": []string{"renamed.txt"}}, cookie); resp.StatusCode != http.StatusOK {
+	if resp := env.postJSON("/@next-index/api/delete", map[string]any{"dir": "/", "names": []string{"renamed.txt"}}, cookie); resp.StatusCode != http.StatusOK {
 		t.Fatalf("delete root copy status = %d, want 200", resp.StatusCode)
 	}
 
-	if resp := env.postJSON("/@next-index/api/move", map[string]any{"path": "/docs", "names": []string{"renamed.txt"}, "to": "/"}, cookie); resp.StatusCode != http.StatusOK {
+	if resp := env.postJSON("/@next-index/api/move", map[string]any{"from": "/docs", "names": []string{"renamed.txt"}, "to": "/"}, cookie); resp.StatusCode != http.StatusOK {
 		t.Fatalf("move status = %d, want 200", resp.StatusCode)
 	}
 
@@ -349,7 +349,7 @@ func TestWriteFlow(t *testing.T) {
 		t.Fatal("move did not relocate the file")
 	}
 
-	if resp := env.postJSON("/@next-index/api/delete", map[string]any{"path": "/", "names": []string{"renamed.txt"}}, cookie); resp.StatusCode != http.StatusOK {
+	if resp := env.postJSON("/@next-index/api/delete", map[string]any{"dir": "/", "names": []string{"renamed.txt"}}, cookie); resp.StatusCode != http.StatusOK {
 		t.Fatalf("delete status = %d, want 200", resp.StatusCode)
 	}
 
@@ -431,16 +431,30 @@ func TestFolderZip(t *testing.T) {
 	}
 }
 
+func TestLoginRejectsEmptyCredentialsWithoutRateLimit(t *testing.T) {
+	env := newTestEnv(t, Config{})
+
+	for index := 0; index < 6; index++ {
+		resp := env.postJSON("/@next-index/api/login", map[string]string{"username": "", "password": ""}, nil)
+
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("empty login status = %d, want 400", resp.StatusCode)
+		}
+	}
+
+	env.login()
+}
+
 func TestForceLoginNeedsASession(t *testing.T) {
 	env := newTestEnv(t, Config{ForceLogin: true})
 
-	if resp := env.get("/@next-index/api/list?path=/", nil); resp.StatusCode != http.StatusUnauthorized {
+	if resp := env.get("/@next-index/api/list?dir=/", nil); resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("anonymous list status = %d, want 401", resp.StatusCode)
 	}
 
 	cookie := env.login()
 
-	if resp := env.get("/@next-index/api/list?path=/", cookie); resp.StatusCode != http.StatusOK {
+	if resp := env.get("/@next-index/api/list?dir=/", cookie); resp.StatusCode != http.StatusOK {
 		t.Fatalf("signed-in list status = %d, want 200", resp.StatusCode)
 	}
 }
@@ -455,13 +469,13 @@ func TestEncryptedFolderNeedsLogin(t *testing.T) {
 		t.Fatalf("public file status = %d, want 200", resp.StatusCode)
 	}
 
-	resp := env.get("/@next-index/api/list?path="+url.QueryEscape("/"), nil)
+	resp := env.get("/@next-index/api/list?dir="+url.QueryEscape("/"), nil)
 	if resp.StatusCode != http.StatusOK || !strings.Contains(readBody(t, resp), `"name":"secret"`) {
 		t.Fatalf("root list should show the encrypted folder, status = %d", resp.StatusCode)
 	}
 
 	for _, target := range []string{"/secret/", "/secret/sub/"} {
-		if resp := env.get("/@next-index/api/list?path="+url.QueryEscape(target), nil); resp.StatusCode != http.StatusUnauthorized {
+		if resp := env.get("/@next-index/api/list?dir="+url.QueryEscape(target), nil); resp.StatusCode != http.StatusUnauthorized {
 			t.Errorf("anonymous list %s status = %d, want 401", target, resp.StatusCode)
 		}
 	}
@@ -473,7 +487,7 @@ func TestEncryptedFolderNeedsLogin(t *testing.T) {
 	cookie := env.login()
 
 	for _, target := range []string{"/secret/", "/secret/sub/"} {
-		if resp := env.get("/@next-index/api/list?path="+url.QueryEscape(target), cookie); resp.StatusCode != http.StatusOK {
+		if resp := env.get("/@next-index/api/list?dir="+url.QueryEscape(target), cookie); resp.StatusCode != http.StatusOK {
 			t.Errorf("signed-in list %s status = %d, want 200", target, resp.StatusCode)
 		}
 	}
@@ -647,14 +661,15 @@ func TestRenameAndCopyNeverOverwrite(t *testing.T) {
 	env := newTestEnv(t, Config{})
 	env.seed("a.txt", "from-a")
 	env.seed("b.txt", "from-b")
+	env.seed("dest/b.txt", "from-dest-b")
 
 	cookie := env.login()
 
-	if resp := env.postJSON("/@next-index/api/rename", map[string]string{"path": "/", "from": "a.txt", "to": "b.txt"}, cookie); resp.StatusCode != http.StatusConflict {
+	if resp := env.postJSON("/@next-index/api/rename", map[string]string{"dir": "/", "from": "a.txt", "to": "b.txt"}, cookie); resp.StatusCode != http.StatusConflict {
 		t.Fatalf("rename onto existing file status = %d, want 409", resp.StatusCode)
 	}
 
-	if resp := env.postJSON("/@next-index/api/copy", map[string]any{"path": "/", "names": []string{"a.txt"}, "to": "/b.txt"}, cookie); resp.StatusCode != http.StatusConflict {
+	if resp := env.postJSON("/@next-index/api/copy", map[string]any{"from": "/", "names": []string{"b.txt"}, "to": "/dest"}, cookie); resp.StatusCode != http.StatusConflict {
 		t.Fatalf("copy onto existing file status = %d, want 409", resp.StatusCode)
 	}
 
@@ -662,10 +677,14 @@ func TestRenameAndCopyNeverOverwrite(t *testing.T) {
 		t.Fatalf("b.txt was modified: %q", data)
 	}
 
+	if data, _ := os.ReadFile(filepath.Join(env.root, "dest", "b.txt")); string(data) != "from-dest-b" {
+		t.Fatalf("dest/b.txt was modified: %q", data)
+	}
+
 	dangling := filepath.Join(env.root, "dangling")
 
 	if err := os.Symlink("missing", dangling); err == nil {
-		if resp := env.postJSON("/@next-index/api/rename", map[string]string{"path": "/", "from": "a.txt", "to": "dangling"}, cookie); resp.StatusCode != http.StatusConflict {
+		if resp := env.postJSON("/@next-index/api/rename", map[string]string{"dir": "/", "from": "a.txt", "to": "dangling"}, cookie); resp.StatusCode != http.StatusConflict {
 			t.Fatalf("rename onto dangling symlink status = %d, want 409", resp.StatusCode)
 		}
 
@@ -675,15 +694,159 @@ func TestRenameAndCopyNeverOverwrite(t *testing.T) {
 	}
 }
 
+func TestSymlinksStayInsideRoot(t *testing.T) {
+	env := newTestEnv(t, Config{})
+	outside := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(outside, "secret.txt"), []byte("secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	env.seed("real/inside.txt", "inside")
+
+	if err := os.Symlink(outside, filepath.Join(env.root, "escape")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	if err := os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(env.root, "escape-file")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Symlink(filepath.Join(env.root, "real"), filepath.Join(env.root, "alias")); err != nil {
+		t.Fatal(err)
+	}
+
+	if resp := env.get("/escape/secret.txt", nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("escaping symlink file status = %d, want 403", resp.StatusCode)
+	}
+
+	if resp := env.get("/escape-file", nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("escaping file symlink status = %d, want 403", resp.StatusCode)
+	}
+
+	if resp := env.get("/escape/", nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("escaping dir symlink status = %d, want 403", resp.StatusCode)
+	}
+
+	if resp := env.get("/@next-index/api/list?dir="+url.QueryEscape("/escape/"), nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("escaping list status = %d, want 403", resp.StatusCode)
+	}
+
+	resp := env.get("/@next-index/api/list?dir=/", nil)
+	body := readBody(t, resp)
+
+	if resp.StatusCode != http.StatusOK || !strings.Contains(body, `"name":"escape"`) {
+		t.Fatalf("root list should still show symlink entries, status = %d", resp.StatusCode)
+	}
+
+	if body := readBody(t, env.get("/alias/inside.txt", nil)); body != "inside" {
+		t.Fatalf("in-root symlink file body = %q", body)
+	}
+
+	if resp := env.get("/@next-index/api/list?dir="+url.QueryEscape("/alias/"), nil); resp.StatusCode != http.StatusOK {
+		t.Fatalf("in-root symlink list status = %d, want 200", resp.StatusCode)
+	}
+
+	cookie := env.login()
+
+	if resp := env.upload("/escape/", "uploaded.txt", []byte("x"), false, cookie); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("upload through escaping symlink status = %d, want 403", resp.StatusCode)
+	}
+
+	if _, err := os.Stat(filepath.Join(outside, "uploaded.txt")); !os.IsNotExist(err) {
+		t.Fatal("upload escaped the root")
+	}
+
+	if resp := env.postJSON("/@next-index/api/mkdir", map[string]string{"dir": "/escape", "name": "newdir"}, cookie); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("mkdir through escaping symlink status = %d, want 403", resp.StatusCode)
+	}
+
+	if resp := env.postJSON("/@next-index/api/rename", map[string]string{"dir": "/escape", "from": "secret.txt", "to": "renamed.txt"}, cookie); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("rename through escaping symlink status = %d, want 403", resp.StatusCode)
+	}
+
+	if resp := env.postJSON("/@next-index/api/delete", map[string]any{"dir": "/escape", "names": []string{"secret.txt"}}, cookie); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("delete through escaping symlink status = %d, want 403", resp.StatusCode)
+	}
+
+	if resp := env.postJSON("/@next-index/api/move", map[string]any{"from": "/real", "names": []string{"inside.txt"}, "to": "/escape/"}, cookie); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("move into escaping symlink status = %d, want 403", resp.StatusCode)
+	}
+
+	if resp := env.postJSON("/@next-index/api/copy", map[string]any{"from": "/real", "names": []string{"inside.txt"}, "to": "/escape/"}, cookie); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("copy into escaping symlink status = %d, want 403", resp.StatusCode)
+	}
+
+	if data, err := os.ReadFile(filepath.Join(outside, "secret.txt")); err != nil || string(data) != "secret" {
+		t.Fatalf("outside file changed: %v %q", err, data)
+	}
+
+	if _, err := os.Stat(filepath.Join(env.root, "real", "inside.txt")); err != nil {
+		t.Fatal("source file was moved or removed")
+	}
+
+	linkTarget := filepath.Join(outside, "target")
+	if err := os.Symlink(linkTarget, filepath.Join(env.root, "delete-link")); err != nil {
+		t.Fatal(err)
+	}
+
+	if resp := env.postJSON("/@next-index/api/delete", map[string]any{"dir": "/", "names": []string{"delete-link"}}, cookie); resp.StatusCode != http.StatusOK {
+		t.Fatalf("delete symlink entry status = %d, want 200", resp.StatusCode)
+	}
+
+	if _, err := os.Lstat(filepath.Join(env.root, "delete-link")); !os.IsNotExist(err) {
+		t.Fatal("symlink entry was not removed")
+	}
+
+	if err := os.Symlink(linkTarget, filepath.Join(env.root, "move-link")); err != nil {
+		t.Fatal(err)
+	}
+
+	if resp := env.postJSON("/@next-index/api/rename", map[string]string{"dir": "/", "from": "move-link", "to": "moved-link"}, cookie); resp.StatusCode != http.StatusOK {
+		t.Fatalf("rename symlink entry status = %d, want 200", resp.StatusCode)
+	}
+
+	if _, err := os.Lstat(filepath.Join(env.root, "moved-link")); err != nil {
+		t.Fatalf("renamed symlink is missing: %v", err)
+	}
+}
+
 func TestInvalidNamesAreRejected(t *testing.T) {
 	env := newTestEnv(t, Config{})
 
 	cookie := env.login()
 
 	for _, name := range []string{"..", ".", "a/b", "a\\b", ""} {
-		if resp := env.postJSON("/@next-index/api/mkdir", map[string]string{"path": "/", "name": name}, cookie); resp.StatusCode != http.StatusBadRequest {
+		if resp := env.postJSON("/@next-index/api/mkdir", map[string]string{"dir": "/", "name": name}, cookie); resp.StatusCode != http.StatusBadRequest {
 			t.Errorf("mkdir %q status = %d, want 400", name, resp.StatusCode)
 		}
+	}
+
+	if resp := env.postJSON("/@next-index/api/rename", map[string]string{"dir": "/", "from": "a.txt", "to": ""}, cookie); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("empty rename target status = %d, want 400", resp.StatusCode)
+	}
+
+	if resp := env.postJSON("/@next-index/api/move", map[string]any{"from": "/", "names": []string{"a.txt"}, "to": ""}, cookie); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("empty move destination status = %d, want 400", resp.StatusCode)
+	}
+}
+
+func TestOldPathFieldsAreRejected(t *testing.T) {
+	env := newTestEnv(t, Config{})
+	env.seed("a.txt", "a")
+
+	cookie := env.login()
+
+	if resp := env.get("/@next-index/api/list", nil); resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("list without dir status = %d, want 400", resp.StatusCode)
+	}
+
+	if resp := env.postJSON("/@next-index/api/mkdir", map[string]string{"path": "/", "name": "x"}, cookie); resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("mkdir with old path field status = %d, want 400", resp.StatusCode)
+	}
+
+	if resp := env.postJSON("/@next-index/api/move", map[string]any{"path": "/", "names": []string{"a.txt"}, "to": "/"}, cookie); resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("move with old path field status = %d, want 400", resp.StatusCode)
 	}
 }
 
@@ -696,7 +859,7 @@ func TestPathStaysInsideRoot(t *testing.T) {
 
 	// The path is cleaned before it is joined to the root, so a traversal
 	// simply points at a folder that does not exist inside it.
-	resp := env.get("/@next-index/api/list?path="+url.QueryEscape("../../etc"), cookie)
+	resp := env.get("/@next-index/api/list?dir="+url.QueryEscape("../../etc"), cookie)
 	if resp.StatusCode != http.StatusNotFound && resp.StatusCode != http.StatusOK {
 		t.Fatalf("traversal list status = %d, want 200 or 404", resp.StatusCode)
 	}

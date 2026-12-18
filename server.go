@@ -36,6 +36,7 @@ type asset struct {
 type Server struct {
 	Config           Config
 	Root             string
+	realRoot         string
 	Assets           map[string]asset
 	Sessions         *sessionStore
 	Limiter          *loginLimiter
@@ -56,6 +57,16 @@ func newServer(cfg Config, root string, assetDir string) (*Server, error) {
 		return nil, fmt.Errorf("load assets: %w", err)
 	}
 
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, fmt.Errorf("resolve root: %w", err)
+	}
+
+	realRoot, err = filepath.Abs(realRoot)
+	if err != nil {
+		return nil, fmt.Errorf("resolve root: %w", err)
+	}
+
 	protected := make([]string, 0, len(cfg.EncryptedFolders))
 
 	for _, folder := range cfg.EncryptedFolders {
@@ -66,6 +77,7 @@ func newServer(cfg Config, root string, assetDir string) (*Server, error) {
 		Config:           cfg,
 		Assets:           assets,
 		Root:             root,
+		realRoot:         realRoot,
 		Sessions:         newSessionStore(sessionDuration),
 		Limiter:          newLoginLimiter(5, 5*time.Minute),
 		Template:         pageTemplate,
@@ -343,6 +355,41 @@ func cleanURLPath(value string) string {
 	return strings.Trim(path.Clean("/"+strings.TrimPrefix(value, "/")), "/")
 }
 
+func pathWithin(root string, target string) bool {
+	relative, err := filepath.Rel(root, target)
+	if err != nil {
+		return false
+	}
+
+	return relative == "." || (relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)))
+}
+
+func (server *Server) resolveRealPath(fsPath string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(fsPath)
+	if err != nil {
+		if errors.Is(err, syscall.ELOOP) {
+			return "", errInvalidPath
+		}
+
+		return "", err
+	}
+
+	if !pathWithin(server.realRoot, resolved) {
+		return "", errInvalidPath
+	}
+
+	return resolved, nil
+}
+
+func (server *Server) resolveEntryPath(fsPath string) (string, error) {
+	parent, err := server.resolveRealPath(filepath.Dir(fsPath))
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(parent, filepath.Base(fsPath)), nil
+}
+
 func (server *Server) resolveUrlPath(urlPath string) (string, error) {
 	fsPath := filepath.Join(server.Root, filepath.FromSlash(cleanURLPath(urlPath)))
 
@@ -352,6 +399,20 @@ func (server *Server) resolveUrlPath(urlPath string) (string, error) {
 	}
 
 	return fsPath, nil
+}
+
+func (server *Server) resolveReadPath(urlPath string) (string, string, error) {
+	fsPath, err := server.resolveUrlPath(urlPath)
+	if err != nil {
+		return "", "", err
+	}
+
+	realPath, err := server.resolveRealPath(fsPath)
+	if err != nil {
+		return "", "", err
+	}
+
+	return fsPath, realPath, nil
 }
 
 func (server *Server) urlPath(fsPath string, isDir bool) string {
@@ -406,108 +467,4 @@ func (server *Server) run() error {
 		defer cancel()
 		return httpServer.Shutdown(shutdownContext)
 	}
-}
-
-func (server *Server) transfer(w http.ResponseWriter, r *http.Request, move bool) {
-	if !server.checkWrite(w, r) {
-		return
-	}
-
-	var request requestPath
-
-	if err := decodeJSONBody(r, &request); err != nil {
-		server.apiError(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-
-	names, err := checkedNames(request.Names)
-	if err != nil {
-		server.apiError(w, http.StatusBadRequest, "invalid file name")
-		return
-	}
-
-	server.FsMutex.Lock()
-	defer server.FsMutex.Unlock()
-
-	fromDir, err := server.resolveUrlPath(request.Path)
-	if err != nil {
-		server.failAPI(w, err)
-		return
-	}
-
-	toDir, toName, err := server.destination(request.To, len(names), !move)
-	if err != nil {
-		server.apiError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	info, err := os.Stat(toDir)
-	if err != nil {
-		server.failAPI(w, err)
-		return
-	}
-
-	if !info.IsDir() {
-		server.apiError(w, http.StatusBadRequest, "destination is not a folder")
-		return
-	}
-
-	action := "copy"
-	if move {
-		action = "move"
-	}
-
-	type targetObject struct {
-		name   string
-		source string
-		target string
-	}
-
-	var transferList []targetObject
-
-	for _, name := range names {
-		source := filepath.Join(fromDir, name)
-		target := filepath.Join(toDir, name)
-
-		if toName != "" {
-			target = filepath.Join(toDir, toName)
-		}
-
-		sourceInfo, err := os.Lstat(source)
-		if err != nil {
-			server.failAPI(w, err)
-			return
-		}
-
-		if _, err := os.Lstat(target); err == nil {
-			server.apiError(w, http.StatusConflict, "a file or directory with this name already exists")
-			return
-		}
-
-		if sourceInfo.IsDir() && pathInside(source, target) {
-			server.apiError(w, http.StatusBadRequest, "cannot "+action+" a folder into itself")
-			return
-		}
-		transferList = append(transferList, targetObject{
-			name:   name,
-			source: source,
-			target: target,
-		})
-	}
-
-	for _, object := range transferList {
-		if move {
-			err = os.Rename(object.source, object.target)
-		} else {
-			err = copyPath(object.source, object.target)
-		}
-
-		if err != nil {
-			record.Warn(action, object.source, "to", object.target, ":", err)
-			server.apiError(w, http.StatusInternalServerError, "could not "+action+" "+object.name)
-			return
-		}
-	}
-
-	writeJSON(w, http.StatusOK, map[string]any{"names": names, "to": request.To})
 }

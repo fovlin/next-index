@@ -33,9 +33,18 @@ func (server *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fsPath, err := server.resolveUrlPath(r.URL.Path)
+	fsPath, realPath, err := server.resolveReadPath(r.URL.Path)
 	if err != nil {
-		server.fail(w, r, http.StatusForbidden, "invalid path")
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			server.fail(w, r, http.StatusNotFound, "file or directory not found")
+		case errors.Is(err, errInvalidPath), errors.Is(err, os.ErrPermission):
+			server.fail(w, r, http.StatusForbidden, "invalid path")
+		default:
+			record.Warn("resolve", fsPath, ":", err)
+			server.fail(w, r, http.StatusInternalServerError, "could not read the path")
+		}
+
 		return
 	}
 
@@ -58,7 +67,7 @@ func (server *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			server.serveZip(w, r, fsPath)
+			server.serveZip(w, r, realPath)
 			return
 		}
 

@@ -476,7 +476,7 @@
 			spinner.classList.add("spin");
 		}
 
-		return api("/@next-index/api/list?path=" + encodeURIComponent(state.path))
+		return api("/@next-index/api/list?dir=" + encodeURIComponent(state.path))
 			.then(function (result) {
 				state.entries = Array.isArray(result.entries) ? result.entries : [];
 				state.crumbs = Array.isArray(result.crumbs) ? result.crumbs : state.crumbs;
@@ -1021,11 +1021,6 @@
 			var username = userInput.value.trim();
 			var password = passwordInput.value;
 
-			if (!username || !password) {
-				setFormError(errorElement, "Enter both a username and a password.");
-				return;
-			}
-
 			setFormError(errorElement, "");
 			submitButton.disabled = true;
 			submitButton.textContent = "Signing in…";
@@ -1127,12 +1122,7 @@
 			placeholder: "untitled folder",
 			submit: "Create",
 			run: function (name, error) {
-				if (!name) {
-					setFormError(error, "Enter a folder name.");
-					return;
-				}
-
-				send("/@next-index/api/mkdir", { path: state.path, name: name }, "Created folder \u201c" + name + "\u201d", error);
+				send("/@next-index/api/mkdir", { dir: state.path, name: name }, "Created folder \u201c" + name + "\u201d", error);
 			}
 		});
 	}
@@ -1195,17 +1185,7 @@
 			value: entry.name,
 			submit: "Rename",
 			run: function (name, error) {
-				if (!name) {
-					setFormError(error, "Enter a new name.");
-					return;
-				}
-
-				if (name === entry.name) {
-					closeModal();
-					return;
-				}
-
-				send("/@next-index/api/rename", { path: state.path, from: entry.name, to: name }, function (result) {
+				send("/@next-index/api/rename", { dir: state.path, from: entry.name, to: name }, function (result) {
 					return "Renamed to \u201c" + result.name + "\u201d";
 				}, error);
 			}
@@ -1229,26 +1209,15 @@
 
 		var input = formDialog({
 			title: copying ? "Copy" : "Move",
-			sub: single ? "<b>" + esc(names[0]) + "</b> \u2014 " + (copying ? "the full path to copy it to." : "the folder to move it into.") : "<b>" + names.length + "</b> items \u2014 the destination folder.",
-			label: copying && single ? "Destination path" : "Destination folder",
-			value: copying && single ? state.path + names[0] : state.path,
+			sub: single ? "<b>" + esc(names[0]) + "</b> \u2014 the folder to " + (copying ? "copy" : "move") + " it into." : "<b>" + names.length + "</b> items \u2014 the destination folder.",
+			label: "Destination folder",
+			value: state.path,
 			submit: copying ? "Copy" : "Move",
 			run: function (to, error) {
-				if (!to) {
-					setFormError(error, "Enter a destination path.");
-					return;
-				}
-
-				if (!copying || !single) {
-					if (to.charAt(to.length - 1) !== "/") {
-						to += "/";
-					}
-				}
-
 				state.selection = {};
 				state.selecting = false;
 
-				send("/@next-index/api/" + kind, { path: state.path, names: names, to: to }, (copying ? "Copied " : "Moved ") + (single ? "\u201c" + names[0] + "\u201d" : names.length + " items"), error);
+				send("/@next-index/api/" + kind, { from: state.path, to: to, names: names }, (copying ? "Copied " : "Moved ") + (single ? "\u201c" + names[0] + "\u201d" : names.length + " items"), error);
 			}
 		});
 
@@ -1291,7 +1260,7 @@
 
 			api("/@next-index/api/delete", {
 				method: "POST",
-				body: JSON.stringify({ path: state.path, names: names })
+				body: JSON.stringify({ dir: state.path, names: names })
 			})
 				.then(function () {
 					closeModal();
@@ -1380,20 +1349,13 @@
 
 		renderUploadFiles();
 
-		// addUploads adds valid files from a FileList to the upload queue.
+		// addUploads adds files from a FileList to the upload queue.
 		function addUploads(files) {
 			if (!files || files.length === 0) {
 				return;
 			}
 
-			var limit = state.maxUploadMB > 0 ? state.maxUploadMB << 20 : 0;
-
 			Array.from(files).forEach(function (file) {
-				if (limit > 0 && file.size > limit) {
-					toast("error", file.name + " is larger than " + state.maxUploadMB + " MB");
-					return;
-				}
-
 				var added = state.uploads.some(function (item) {
 					return item.name === file.name && item.size === file.size && item.lastModified === file.lastModified;
 				});
@@ -1577,7 +1539,7 @@
 		return new Promise(function (resolve, reject) {
 			var request = new XMLHttpRequest();
 			var settled = false;
-			var query = "?path=" + encodeURIComponent(targetPath) + (overwrite ? "&overwrite=1" : "");
+			var query = "?dir=" + encodeURIComponent(targetPath) + (overwrite ? "&overwrite=1" : "");
 
 			// settle settles the upload promise once and unregisters the request.
 			function settle(fn, value) {

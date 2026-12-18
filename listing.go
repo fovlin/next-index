@@ -147,8 +147,10 @@ func (server *Server) readEntries(fsPath string) ([]Entry, error) {
 		isLink := info.Mode()&os.ModeSymlink != 0
 
 		if isLink {
-			if stat, err := os.Stat(fullPath); err == nil {
-				info = stat
+			if _, err := server.resolveRealPath(fullPath); err == nil {
+				if stat, err := os.Stat(fullPath); err == nil {
+					info = stat
+				}
 			}
 		}
 

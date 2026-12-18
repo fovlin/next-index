@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"path"
-	"path/filepath"
 	"strings"
 
 	"acovia.net/record"
@@ -23,9 +22,23 @@ type sessionResponse struct {
 	MaxUploadMB   int64  `json:"maxUploadMB"`
 }
 
-type requestPath struct {
-	Path  string   `json:"path"`
-	Name  string   `json:"name"`
+type mkdirRequest struct {
+	Dir  string `json:"dir"`
+	Name string `json:"name"`
+}
+
+type renameRequest struct {
+	Dir  string `json:"dir"`
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+type deleteRequest struct {
+	Dir   string   `json:"dir"`
+	Names []string `json:"names"`
+}
+
+type transferRequest struct {
 	From  string   `json:"from"`
 	To    string   `json:"to"`
 	Names []string `json:"names"`
@@ -70,8 +83,12 @@ func (server *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 
-	if err := decodeJSONBody(r, &request); err != nil {
-		server.apiError(w, http.StatusBadRequest, "invalid request body")
+	if !server.readJSON(w, r, &request) {
+		return
+	}
+
+	if strings.TrimSpace(request.Username) == "" || request.Password == "" {
+		server.apiError(w, http.StatusBadRequest, "Enter both a username and a password.")
 		return
 	}
 
@@ -109,14 +126,19 @@ func (server *Server) handleList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fsPath, err := server.resolveUrlPath(r.URL.Query().Get("path"))
-	if err != nil {
-		server.failAPI(w, err)
+	urlPath := r.URL.Query().Get("dir")
+
+	if !server.requireDir(w, urlPath) {
 		return
 	}
 
-	if server.protectedPath(r.URL.Query().Get("path")) && !server.authenticated(r) {
+	if server.protectedPath(urlPath) && !server.authenticated(r) {
 		server.apiError(w, http.StatusUnauthorized, "sign in to list files")
+		return
+	}
+
+	fsPath, ok := server.resolveReadAPIPath(w, urlPath)
+	if !ok {
 		return
 	}
 
@@ -131,6 +153,12 @@ func (server *Server) handleList(w http.ResponseWriter, r *http.Request) {
 
 func (server *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	if !server.checkWrite(w, r) {
+		return
+	}
+
+	dir := r.URL.Query().Get("dir")
+
+	if !server.requireDir(w, dir) {
 		return
 	}
 
@@ -177,9 +205,8 @@ func (server *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	server.FsMutex.Lock()
 	defer server.FsMutex.Unlock()
 
-	dirPath, err := server.resolveUrlPath(r.URL.Query().Get("path"))
-	if err != nil {
-		server.failAPI(w, err)
+	dirPath, ok := server.resolveRealAPIPath(w, dir)
+	if !ok {
 		return
 	}
 
@@ -228,10 +255,13 @@ func (server *Server) handleMkdir(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var request requestPath
+	var request mkdirRequest
 
-	if err := decodeJSONBody(r, &request); err != nil {
-		server.apiError(w, http.StatusBadRequest, "invalid request body")
+	if !server.readJSON(w, r, &request) {
+		return
+	}
+
+	if !server.requireDir(w, request.Dir) {
 		return
 	}
 
@@ -244,9 +274,8 @@ func (server *Server) handleMkdir(w http.ResponseWriter, r *http.Request) {
 	server.FsMutex.Lock()
 	defer server.FsMutex.Unlock()
 
-	target, err := server.resolveUrlPath(path.Join(request.Path, name))
-	if err != nil {
-		server.failAPI(w, err)
+	target, ok := server.resolveEntryAPIPath(w, path.Join(request.Dir, name))
+	if !ok {
 		return
 	}
 
@@ -272,10 +301,13 @@ func (server *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var request requestPath
+	var request renameRequest
 
-	if err := decodeJSONBody(r, &request); err != nil {
-		server.apiError(w, http.StatusBadRequest, "invalid request body")
+	if !server.readJSON(w, r, &request) {
+		return
+	}
+
+	if !server.requireDir(w, request.Dir) {
 		return
 	}
 
@@ -299,15 +331,13 @@ func (server *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 	server.FsMutex.Lock()
 	defer server.FsMutex.Unlock()
 
-	fromPath, err := server.resolveUrlPath(path.Join(request.Path, from))
-	if err != nil {
-		server.failAPI(w, err)
+	fromPath, ok := server.resolveEntryAPIPath(w, path.Join(request.Dir, from))
+	if !ok {
 		return
 	}
 
-	toPath, err := server.resolveUrlPath(path.Join(request.Path, to))
-	if err != nil {
-		server.failAPI(w, err)
+	toPath, ok := server.resolveEntryAPIPath(w, path.Join(request.Dir, to))
+	if !ok {
 		return
 	}
 
@@ -338,10 +368,13 @@ func (server *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var request requestPath
+	var request deleteRequest
 
-	if err := decodeJSONBody(r, &request); err != nil {
-		server.apiError(w, http.StatusBadRequest, "invalid request body")
+	if !server.readJSON(w, r, &request) {
+		return
+	}
+
+	if !server.requireDir(w, request.Dir) {
 		return
 	}
 
@@ -369,11 +402,11 @@ func (server *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 	var deleteList []deleteObject
 
 	for _, name := range names {
-		target, err := server.resolveUrlPath(path.Join(request.Path, name))
-		if err != nil {
-			server.failAPI(w, err)
+		target, ok := server.resolveEntryAPIPath(w, path.Join(request.Dir, name))
+		if !ok {
 			return
 		}
+
 		deleteList = append(deleteList, deleteObject{
 			name:   name,
 			target: target,
@@ -398,125 +431,6 @@ func (server *Server) handleMove(w http.ResponseWriter, r *http.Request) {
 
 func (server *Server) handleCopy(w http.ResponseWriter, r *http.Request) {
 	server.transfer(w, r, false)
-}
-
-func (server *Server) destination(to string, count int, allowName bool) (string, string, error) {
-	if strings.TrimSpace(to) == "" {
-		return "", "", fmt.Errorf("enter a destination path")
-	}
-
-	if !allowName || strings.HasSuffix(to, "/") || count > 1 {
-		dir, err := server.resolveUrlPath(to)
-		return dir, "", err
-	}
-
-	cleaned := path.Clean(to)
-
-	name, err := validateName(path.Base(cleaned))
-	if err != nil {
-		return "", "", errInvalidName
-	}
-
-	dir, err := server.resolveUrlPath(path.Dir(cleaned))
-
-	return dir, name, err
-}
-
-func checkedNames(values []string) ([]string, error) {
-	if len(values) == 0 {
-		return nil, errInvalidName
-	}
-
-	names := make([]string, 0, len(values))
-	seen := make(map[string]bool, len(values))
-
-	for _, value := range values {
-		name, err := validateName(value)
-		if err != nil {
-			return nil, err
-		}
-
-		if !seen[name] {
-			seen[name] = true
-			names = append(names, name)
-		}
-	}
-
-	return names, nil
-}
-
-func pathInside(parent string, target string) bool {
-	relative, err := filepath.Rel(parent, target)
-	if err != nil {
-		return true
-	}
-
-	return relative != "." && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
-}
-
-func copyPath(source string, target string) error {
-	info, err := os.Lstat(source)
-	if err != nil {
-		return err
-	}
-
-	if info.Mode()&os.ModeSymlink != 0 {
-		link, err := os.Readlink(source)
-		if err != nil {
-			return err
-		}
-
-		return os.Symlink(link, target)
-	}
-
-	if !info.IsDir() {
-		return copyFile(source, target, info.Mode().Perm())
-	}
-
-	if err := os.Mkdir(target, info.Mode().Perm()); err != nil {
-		return err
-	}
-
-	entries, err := os.ReadDir(source)
-	if err != nil {
-		os.RemoveAll(target)
-		return err
-	}
-
-	for _, entry := range entries {
-		if err := copyPath(filepath.Join(source, entry.Name()), filepath.Join(target, entry.Name())); err != nil {
-			os.RemoveAll(target)
-			return err
-		}
-	}
-
-	return nil
-}
-
-func copyFile(source string, target string, mode os.FileMode) error {
-	input, err := os.Open(source)
-	if err != nil {
-		return err
-	}
-	defer input.Close()
-
-	output, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
-	if err != nil {
-		return err
-	}
-
-	if _, err := io.Copy(output, input); err != nil {
-		output.Close()
-		os.Remove(target)
-		return err
-	}
-
-	if err := output.Close(); err != nil {
-		os.Remove(target)
-		return err
-	}
-
-	return nil
 }
 
 func (server *Server) checkWrite(w http.ResponseWriter, r *http.Request) bool {
@@ -577,6 +491,53 @@ func clientIP(r *http.Request) string {
 	}
 
 	return host
+}
+
+func (server *Server) requireDir(w http.ResponseWriter, dir string) bool {
+	if strings.TrimSpace(dir) == "" {
+		server.apiError(w, http.StatusBadRequest, "enter a directory")
+		return false
+	}
+
+	return true
+}
+
+func (server *Server) readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
+	if err := decodeJSONBody(r, target); err != nil {
+		server.apiError(w, http.StatusBadRequest, "invalid request body")
+		return false
+	}
+
+	return true
+}
+
+func (server *Server) resolveAPIPath(w http.ResponseWriter, value string, check func(string) (string, error)) (string, bool) {
+	resolved, err := server.resolveUrlPath(value)
+	if err == nil {
+		resolved, err = check(resolved)
+	}
+
+	if err != nil {
+		server.failAPI(w, err)
+		return "", false
+	}
+
+	return resolved, true
+}
+
+func (server *Server) resolveReadAPIPath(w http.ResponseWriter, value string) (string, bool) {
+	return server.resolveAPIPath(w, value, func(fsPath string) (string, error) {
+		_, err := server.resolveRealPath(fsPath)
+		return fsPath, err
+	})
+}
+
+func (server *Server) resolveRealAPIPath(w http.ResponseWriter, value string) (string, bool) {
+	return server.resolveAPIPath(w, value, server.resolveRealPath)
+}
+
+func (server *Server) resolveEntryAPIPath(w http.ResponseWriter, value string) (string, bool) {
+	return server.resolveAPIPath(w, value, server.resolveEntryPath)
 }
 
 func decodeJSONBody(r *http.Request, target any) error {

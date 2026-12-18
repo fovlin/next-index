@@ -92,12 +92,14 @@ requests and conditional requests for free.
 
 `resolveUrlPath` joins the cleaned URL path onto the root and verifies with
 `filepath.Rel` that the result stays inside it, which refuses `..` traversal.
+`resolveRealPath` then resolves symlinks and requires the real target to stay
+inside the resolved root, so links pointing outside are refused for reads and
+writes. Deleting or renaming a symlink entry itself only checks its parent
+directory.
 
-Symlinks are intentionally not resolved: a link inside the root is followed
-wherever it points, including outside the root. That keeps the served tree
-"what you see is what you get" and lets people link shared storage into it, but
-it also means a link to `~/.ssh` would be readable by anyone who can read the
-listing. Only serve a directory whose contents you control.
+Filesystem-mutating operations resolve their parent directories to real paths
+under the filesystem lock, so requests cannot be redirected through a symlink
+while they wait.
 
 Write handlers resolve their target directory the same way. File names from
 uploads go through `sanitizeName` (base name, control characters removed,

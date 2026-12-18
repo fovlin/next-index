@@ -50,8 +50,8 @@ overwritten by `init`.
 - Download a file, or a whole folder as a zip, from the row menu, the toolbar
   or the details dialog; folder archives need a signed-in visitor.
 - Path traversal is refused, and active content is served as an attachment
-  instead of running in the page. Symlinks are followed as-is: a link inside the
-  root may point outside it, so only share a tree you control.
+  instead of running in the page. Symlinks are followed only when their real
+  target stays inside the root.
 - Optional TLS and an upload size limit.
 
 ## Options
@@ -114,16 +114,16 @@ and reference them with relative URLs, for example:
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
 | `GET` | `/` and `/<path>` | public* | directory page or file download |
-| `GET` | `/@next-index/api/list?path=/dir/` | public* | directory entries as JSON |
+| `GET` | `/@next-index/api/list?dir=/dir/` | public* | directory entries as JSON |
 | `GET` | `/@next-index/api/session` | public | login state |
 | `POST` | `/@next-index/api/login` | public | `{"username":…,"password":…}`, sets the session cookie |
 | `POST` | `/@next-index/api/logout` | session | clears the session |
-| `POST` | `/@next-index/api/upload?path=/dir/` | write | multipart field `file`, optional `overwrite=1` |
-| `POST` | `/@next-index/api/mkdir` | write | `{"path":"/dir/","name":"new folder"}` |
-| `POST` | `/@next-index/api/rename` | write | `{"path":"/dir/","from":"a.txt","to":"b.txt"}` |
-| `POST` | `/@next-index/api/move` | write | `{"path":"/dir/","names":["a.txt"],"to":"/other/"}` |
+| `POST` | `/@next-index/api/upload?dir=/dir/` | write | multipart field `file`, optional `overwrite=1` |
+| `POST` | `/@next-index/api/mkdir` | write | `{"dir":"/dir/","name":"new folder"}` |
+| `POST` | `/@next-index/api/rename` | write | `{"dir":"/dir/","from":"a.txt","to":"b.txt"}` |
+| `POST` | `/@next-index/api/move` | write | `{"from":"/dir/","to":"/other/","names":["a.txt"]}` |
 | `POST` | `/@next-index/api/copy` | write | same body as `move` |
-| `POST` | `/@next-index/api/delete` | write | `{"path":"/dir/","names":["a.txt","folder"]}` |
+| `POST` | `/@next-index/api/delete` | write | `{"dir":"/dir/","names":["a.txt","folder"]}` |
 
 \* Sign-in is required when `force_login` is enabled or the path is inside
 `encrypted_folders`.
@@ -132,7 +132,7 @@ Write endpoints accept the `next_index_session` cookie or HTTP Basic auth:
 
 ```bash
 curl -u admin:password -F "file=@photo.jpg" \
-  "http://localhost:8080/@next-index/api/upload?path=/photos/"
+  "http://localhost:8080/@next-index/api/upload?dir=/photos/"
 ```
 
 A request that would overwrite an existing name answers `409`; `403` means the
