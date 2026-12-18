@@ -134,12 +134,6 @@ func (server *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	dirPath, err := server.resolveUrlPath(r.URL.Query().Get("path"))
-	if err != nil {
-		server.failAPI(w, err)
-		return
-	}
-
 	if server.Config.MaxUploadMB > 0 {
 		limit := int64(server.Config.MaxUploadMB) << 20
 
@@ -182,6 +176,12 @@ func (server *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 
 	server.FsMutex.Lock()
 	defer server.FsMutex.Unlock()
+
+	dirPath, err := server.resolveUrlPath(r.URL.Query().Get("path"))
+	if err != nil {
+		server.failAPI(w, err)
+		return
+	}
 
 	for _, header := range files {
 		name, err := sanitizeName(header.Filename)
@@ -241,14 +241,14 @@ func (server *Server) handleMkdir(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	server.FsMutex.Lock()
+	defer server.FsMutex.Unlock()
+
 	target, err := server.resolveUrlPath(path.Join(request.Path, name))
 	if err != nil {
 		server.failAPI(w, err)
 		return
 	}
-
-	server.FsMutex.Lock()
-	defer server.FsMutex.Unlock()
 
 	if err := os.Mkdir(target, 0755); err != nil {
 		switch {
@@ -296,6 +296,9 @@ func (server *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	server.FsMutex.Lock()
+	defer server.FsMutex.Unlock()
+
 	fromPath, err := server.resolveUrlPath(path.Join(request.Path, from))
 	if err != nil {
 		server.failAPI(w, err)
@@ -308,13 +311,18 @@ func (server *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := os.Stat(toPath); err == nil {
+	if _, err := os.Lstat(toPath); err == nil {
 		server.apiError(w, http.StatusConflict, "file or folder with this name already exists")
+		return
+	} else if !os.IsNotExist(err) {
+		server.failAPI(w, err)
 		return
 	}
 
-	server.FsMutex.Lock()
-	defer server.FsMutex.Unlock()
+	if _, err := os.Lstat(fromPath); err != nil {
+		server.failAPI(w, err)
+		return
+	}
 
 	if err := os.Rename(fromPath, toPath); err != nil {
 		record.Warn("rename", fromPath, "to", toPath, ":", err)
@@ -471,11 +479,13 @@ func copyPath(source string, target string) error {
 
 	entries, err := os.ReadDir(source)
 	if err != nil {
+		os.RemoveAll(target)
 		return err
 	}
 
 	for _, entry := range entries {
 		if err := copyPath(filepath.Join(source, entry.Name()), filepath.Join(target, entry.Name())); err != nil {
+			os.RemoveAll(target)
 			return err
 		}
 	}
@@ -490,17 +500,23 @@ func copyFile(source string, target string, mode os.FileMode) error {
 	}
 	defer input.Close()
 
-	output, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	output, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return err
 	}
 
 	if _, err := io.Copy(output, input); err != nil {
 		output.Close()
+		os.Remove(target)
 		return err
 	}
 
-	return output.Close()
+	if err := output.Close(); err != nil {
+		os.Remove(target)
+		return err
+	}
+
+	return nil
 }
 
 func (server *Server) checkWrite(w http.ResponseWriter, r *http.Request) bool {

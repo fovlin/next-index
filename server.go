@@ -426,6 +426,9 @@ func (server *Server) transfer(w http.ResponseWriter, r *http.Request, move bool
 		return
 	}
 
+	server.FsMutex.Lock()
+	defer server.FsMutex.Unlock()
+
 	fromDir, err := server.resolveUrlPath(request.Path)
 	if err != nil {
 		server.failAPI(w, err)
@@ -453,9 +456,6 @@ func (server *Server) transfer(w http.ResponseWriter, r *http.Request, move bool
 	if move {
 		action = "move"
 	}
-
-	server.FsMutex.Lock()
-	defer server.FsMutex.Unlock()
 
 	type targetObject struct {
 		name   string

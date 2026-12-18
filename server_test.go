@@ -643,6 +643,38 @@ func TestAssetOverridesAndExtraFiles(t *testing.T) {
 	}
 }
 
+func TestRenameAndCopyNeverOverwrite(t *testing.T) {
+	env := newTestEnv(t, Config{})
+	env.seed("a.txt", "from-a")
+	env.seed("b.txt", "from-b")
+
+	cookie := env.login()
+
+	if resp := env.postJSON("/@next-index/api/rename", map[string]string{"path": "/", "from": "a.txt", "to": "b.txt"}, cookie); resp.StatusCode != http.StatusConflict {
+		t.Fatalf("rename onto existing file status = %d, want 409", resp.StatusCode)
+	}
+
+	if resp := env.postJSON("/@next-index/api/copy", map[string]any{"path": "/", "names": []string{"a.txt"}, "to": "/b.txt"}, cookie); resp.StatusCode != http.StatusConflict {
+		t.Fatalf("copy onto existing file status = %d, want 409", resp.StatusCode)
+	}
+
+	if data, _ := os.ReadFile(filepath.Join(env.root, "b.txt")); string(data) != "from-b" {
+		t.Fatalf("b.txt was modified: %q", data)
+	}
+
+	dangling := filepath.Join(env.root, "dangling")
+
+	if err := os.Symlink("missing", dangling); err == nil {
+		if resp := env.postJSON("/@next-index/api/rename", map[string]string{"path": "/", "from": "a.txt", "to": "dangling"}, cookie); resp.StatusCode != http.StatusConflict {
+			t.Fatalf("rename onto dangling symlink status = %d, want 409", resp.StatusCode)
+		}
+
+		if info, err := os.Lstat(dangling); err != nil || info.Mode()&os.ModeSymlink == 0 {
+			t.Fatal("dangling symlink was replaced")
+		}
+	}
+}
+
 func TestInvalidNamesAreRejected(t *testing.T) {
 	env := newTestEnv(t, Config{})
 
