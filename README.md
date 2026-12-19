@@ -107,6 +107,7 @@ and reference them with relative URLs, for example:
 :root {
 	--bg: url("./bg.jpg") center / cover no-repeat;
 	--topbar-bg: light-dark(rgba(255, 255, 255, 0.86), rgba(15, 15, 15, 0.86));
+	--control-bg: light-dark(rgba(239, 239, 239, 0.92), rgba(31, 31, 31, 0.92));
 }
 ```
 

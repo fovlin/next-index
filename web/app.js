@@ -508,7 +508,7 @@
 			state.authenticated = false;
 			state.username = "";
 
-			if (state.loginRequired) {
+			if (state.authRequired) {
 				window.location.reload();
 				return;
 			}
@@ -1097,8 +1097,8 @@
 				state.authenticated = false;
 				state.username = "";
 
-				if (state.loginRequired) {
-					window.location.reload();
+				if (state.authRequired) {
+					window.location.href = "/";
 					return;
 				}
 

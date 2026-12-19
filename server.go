@@ -85,8 +85,12 @@ func newServer(cfg Config, root string, assetDir string) (*Server, error) {
 	}, nil
 }
 
+func (server *Server) authRequired(urlPath string) bool {
+	return server.Config.ForceLogin || server.protectedPath(urlPath)
+}
+
 func (server *Server) loginRequired(r *http.Request) bool {
-	return !server.authenticated(r) && (server.Config.ForceLogin || server.protectedPath(r.URL.Path))
+	return !server.authenticated(r) && server.authRequired(r.URL.Path)
 }
 
 func (server *Server) protectedPath(urlPath string) bool {

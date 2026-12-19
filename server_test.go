@@ -484,7 +484,19 @@ func TestEncryptedFolderNeedsLogin(t *testing.T) {
 		t.Fatal("anonymous request received the encrypted file")
 	}
 
+	if body := readBody(t, env.get("/secret/", nil)); !strings.Contains(body, `"authRequired":true`) {
+		t.Fatal("encrypted page should mark the current path as requiring auth")
+	}
+
 	cookie := env.login()
+
+	if body := readBody(t, env.get("/secret/", cookie)); !strings.Contains(body, `"authRequired":true`) {
+		t.Fatal("signed-in encrypted page should still mark the current path as requiring auth")
+	}
+
+	if body := readBody(t, env.get("/", cookie)); strings.Contains(body, `"authRequired":true`) {
+		t.Fatal("public page should not require auth")
+	}
 
 	for _, target := range []string{"/secret/", "/secret/sub/"} {
 		if resp := env.get("/@next-index/api/list?dir="+url.QueryEscape(target), cookie); resp.StatusCode != http.StatusOK {
