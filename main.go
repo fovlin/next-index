@@ -156,7 +156,7 @@ examples:
   next-index
 
 working directory:
-  .next_index.json stores the root, address, port, credentials, limits and
+  config.json stores the root, address, port, credentials, limits and
   encrypted_folders. Relative paths resolve against the working directory.
   init also creates public/ for served files and web/theme.css + web/favicon.svg
   for theme overrides. Extra files in web/ (for example background images) are

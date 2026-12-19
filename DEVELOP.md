@@ -10,7 +10,7 @@
 next-index
 ├── main.go            entry point, flag parsing, command table, help text
 ├── serve.go           run command: root resolution and listen
-├── config.go          ~/.next_index.json: defaults, load, atomic save
+├── config.go          config.json: defaults, load, atomic save
 ├── server.go          Server type, routes, middleware, graceful shutdown
 ├── handler.go         page and file handler, error responses
 ├── listing.go         path containment, directory entries, upload saving, names
@@ -38,7 +38,7 @@ go build .
 next-index [command] [options] [root]
         │
         ├── initProgram   opt.Parse, then cmdMap lookup
-        ├── loadConfig    read ~/.next_index.json and fill defaults
+        ├── loadConfig    read config.json and fill defaults
         ├── parseFlag     override config from -i/-p/-r/-u/-o and the TLS flags
         └── run / config / unset / passwd
                           run:    refuse without a password

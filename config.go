@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	configFileName = ".next_index.json"
+	configFileName = "config.json"
 
 	defaultRoot        = "public"
 	defaultAddr        = "0.0.0.0"

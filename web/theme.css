@@ -1,5 +1,6 @@
 :root {
 	--bg: light-dark(#ffffff, #0f0f0f);
+	--topbar-bg: var(--bg);
 	--surface: light-dark(#efefef, #1f1f1f);
 	--surface-2: light-dark(#dfdfdf, #2f2f2f);
 	--surface-3: light-dark(#cfcfcf, #3f3f3f);

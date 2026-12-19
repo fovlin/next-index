@@ -25,7 +25,7 @@ next-index
 
 ```text
 mysite/
-  .next_index.json      # config
+  config.json           # config
   public/               # served files (root)
   web/
     theme.css           # CSS variables only
@@ -80,7 +80,7 @@ Keys to press: `u` uploads, `n` creates a folder, `Esc` closes a dialog.
 
 ## Config
 
-`.next_index.json` inside the working directory, written with `0600` because it
+`config.json` inside the working directory, written with `0600` because it
 holds the password hash. Relative paths resolve against the working directory.
 
 | Field | Description |
@@ -106,6 +106,7 @@ and reference them with relative URLs, for example:
 ```css
 :root {
 	--bg: url("./bg.jpg") center / cover no-repeat;
+	--topbar-bg: light-dark(rgba(255, 255, 255, 0.86), rgba(15, 15, 15, 0.86));
 }
 ```
 
