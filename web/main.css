@@ -5,6 +5,7 @@
 	--surface: light-dark(#efefef, #1f1f1f);
 	--surface-2: light-dark(#dfdfdf, #2f2f2f);
 	--surface-3: light-dark(#cfcfcf, #3f3f3f);
+	--control-bg: var(--surface-2);
 	--border: light-dark(#e8e8e8, #282828);
 	--border-strong: light-dark(#cfcfcf, #3f3f3f);
 	--text: light-dark(#0f0f0f, #efefef);
@@ -254,7 +255,7 @@ button {
 	padding: 0 10px;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-sm);
-	background: var(--control-bg, var(--surface));
+	background: var(--control-bg);
 	color: var(--text);
 	font-family: inherit;
 	font-size: var(--text-body);
@@ -311,7 +312,7 @@ button {
 	padding: 0;
 	border: 1px solid transparent;
 	border-radius: var(--radius-sm);
-	background: var(--control-bg, transparent);
+	background: var(--control-bg);
 	color: var(--muted);
 	cursor: pointer;
 }
@@ -653,7 +654,7 @@ button {
 	padding: 6px;
 	border: 1px solid var(--border-strong);
 	border-radius: var(--radius-md);
-	background: var(--control-bg, var(--surface-2));
+	background: var(--control-bg);
 }
 
 .menu button {
@@ -687,7 +688,7 @@ button {
 	padding: 0 4px 0 10px;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-md);
-	background: var(--control-bg, var(--surface-2));
+	background: var(--control-bg);
 	color: var(--muted);
 	font-size: var(--text-tiny);
 	overflow-x: auto;
@@ -941,7 +942,7 @@ button {
 	padding: 8px 10px;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-sm);
-	background: var(--control-bg, var(--surface-2));
+	background: var(--control-bg);
 	color: var(--text);
 	font-family: inherit;
 	font-size: var(--text-body);
@@ -1013,7 +1014,7 @@ button {
 	overscroll-behavior: contain;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-sm);
-	background: var(--control-bg, var(--surface-2));
+	background: var(--control-bg);
 	font-family: var(--mono);
 	font-size: var(--text-tiny);
 }
@@ -1036,7 +1037,7 @@ button {
 	padding: 20px 16px;
 	border: 1px dashed var(--border-strong);
 	border-radius: var(--radius-sm);
-	background: var(--control-bg, var(--surface-2));
+	background: var(--control-bg);
 	color: var(--muted);
 	font-size: var(--text-small);
 	text-align: center;
@@ -1081,7 +1082,7 @@ button {
 	padding: 0 8px;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-sm);
-	background: var(--control-bg, var(--surface-2));
+	background: var(--control-bg);
 	overflow: hidden;
 }
 
