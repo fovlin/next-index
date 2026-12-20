@@ -220,8 +220,16 @@ func TestListingShowsEntries(t *testing.T) {
 func TestMissingFileIs404(t *testing.T) {
 	env := newTestEnv(t, Config{})
 
-	if resp := env.get("/nope.txt", nil); resp.StatusCode != http.StatusNotFound {
+	resp := env.get("/nope.txt", nil)
+	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", resp.StatusCode)
+	}
+
+	body := readBody(t, resp)
+	for _, want := range []string{`"status":404`, `"title":"Not Found"`, `"message":"file or directory not found"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("error page does not contain %q", want)
+		}
 	}
 }
 

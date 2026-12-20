@@ -1046,20 +1046,25 @@
 		bindLoginForm();
 	}
 
-	// renderLoginScreen renders the full-page login screen.
-	function renderLoginScreen() {
-		document.body.classList.add("login-page");
+	// renderDialogPage renders a standalone centered dialog page.
+	function renderDialogPage(className, content) {
+		document.body.classList.add("dialog-page");
 		topbar.innerHTML = "";
 		footer.innerHTML = "";
-		main.innerHTML =
-			'<div class="dialog login-card">' +
+		main.innerHTML = '<div class="dialog ' + className + '">' + content + "</div>";
+	}
+
+	// renderLoginPage renders the full-page login screen.
+	function renderLoginPage() {
+		renderDialogPage(
+			"login-card",
 			'<button type="button" class="icon-btn login-theme" id="login-theme" title="Toggle theme" aria-label="Toggle theme">' +
-			(currentTheme() === "dark" ? icon("sun") : icon("moon")) +
-			"</button>" +
-			'<div class="login-brand"><img class="login-mark" src="/@next-index/assets/favicon.svg" alt="">' +
-			"<span>" + esc(state.site || "NEXT_INDEX") + "</span></div>" +
-			loginFormMarkup(false) +
-			"</div>";
+				(currentTheme() === "dark" ? icon("sun") : icon("moon")) +
+				"</button>" +
+				'<div class="login-brand"><img class="login-mark" src="/@next-index/assets/favicon.svg" alt="">' +
+				"<span>" + esc(state.site || "NEXT_INDEX") + "</span></div>" +
+				loginFormMarkup(false)
+		);
 
 		bindLoginForm();
 
@@ -1069,6 +1074,17 @@
 			flipTheme();
 			loginTheme.innerHTML = currentTheme() === "dark" ? icon("sun") : icon("moon");
 		});
+	}
+
+	// renderErrorPage renders a page-level HTTP error.
+	function renderErrorPage(error) {
+		renderDialogPage(
+			"error-dialog",
+			'<div class="error-code">' + esc(error.status) + "</div>" +
+				"<h2>" + esc(error.title) + "</h2>" +
+				'<p class="sub">' + esc(error.message) + "</p>" +
+				'<div class="dialog-actions"><a class="btn btn-primary" href="/">Back to root</a></div>'
+		);
 	}
 
 	// logout signs out and reloads the current page.
@@ -1708,8 +1724,13 @@
 	}
 
 	if (state) {
+		if (state.error) {
+			renderErrorPage(state.error);
+			return;
+		}
+
 		if (state.loginRequired) {
-			renderLoginScreen();
+			renderLoginPage();
 			return;
 		}
 

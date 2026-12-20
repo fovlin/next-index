@@ -85,8 +85,22 @@ func newServer(cfg Config, root string, assetDir string) (*Server, error) {
 	}, nil
 }
 
-func (server *Server) loginRequired(r *http.Request) bool {
-	return !server.authenticated(r) && (server.Config.ForceLogin || server.protectedPath(r.URL.Path))
+// isAuthenticated reports whether the request carries valid session or Basic Auth credentials.
+func (server *Server) isAuthenticated(r *http.Request) bool {
+	if cookie, err := r.Cookie(sessionCookieName); err == nil && server.Sessions.valid(cookie.Value) {
+		return true
+	}
+
+	if username, password, ok := r.BasicAuth(); ok {
+		return server.checkCredentials(username, password)
+	}
+
+	return false
+}
+
+// needsLogin reports whether the request is unauthenticated and the path requires login.
+func (server *Server) needsLogin(r *http.Request, urlPath string) bool {
+	return !server.isAuthenticated(r) && (server.Config.ForceLogin || server.protectedPath(urlPath))
 }
 
 func (server *Server) protectedPath(urlPath string) bool {

@@ -21,7 +21,7 @@ func (server *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if server.loginRequired(r) {
+	if server.needsLogin(r, r.URL.Path) {
 		urlPath := r.URL.Path
 
 		server.renderPage(w, r, &listing{
@@ -62,7 +62,7 @@ func (server *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 
 	if info.IsDir() {
 		if r.URL.Query().Get("download") == "1" {
-			if !server.authenticated(r) {
+			if !server.isAuthenticated(r) {
 				server.fail(w, r, http.StatusUnauthorized, "sign in to download this folder")
 				return
 			}
@@ -91,7 +91,7 @@ func (server *Server) fail(w http.ResponseWriter, r *http.Request, status int, m
 		return
 	}
 
-	writeErrorPage(w, status, message)
+	server.renderErrorPage(w, r, status, message)
 }
 
 func (server *Server) failAPI(w http.ResponseWriter, err error) {

@@ -234,7 +234,7 @@ button {
 .topbar-actions {
 	display: flex;
 	align-items: center;
-	gap: 4px;
+	gap: 8px;
 	flex: 0 0 auto;
 	margin-left: auto;
 }
@@ -802,21 +802,34 @@ button {
 	background: light-dark(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.6));
 }
 
-.login-page .app {
+.dialog-page .app {
 	justify-content: center;
 	align-items: center;
 	padding: 24px 16px;
 }
 
-.login-page .topbar,
-.login-page .footer {
+.dialog-page .topbar,
+.dialog-page .footer {
 	display: none;
 }
 
-.login-page .main {
+.dialog-page .main {
 	flex: 0 0 auto;
 	width: min(416px, 100%);
 	padding: 0;
+}
+
+.error-dialog {
+	padding: 40px 32px;
+	text-align: center;
+}
+
+.error-code {
+	color: var(--link);
+	font-family: var(--mono);
+	font-size: 44px;
+	font-weight: 600;
+	line-height: 1.2;
 }
 
 .login-card {
@@ -910,13 +923,13 @@ button {
 }
 
 .dialog h2 {
-	margin: 0 0 16px;
+	margin: 12px 0px;
 	font-size: var(--text-large);
 	font-weight: 600;
 }
 
 .dialog .sub {
-	margin: 6px 0 0;
+	margin: 8px 0px 16px 0px;
 	color: var(--muted);
 	font-size: var(--text-small);
 	line-height: 1.55;
@@ -1287,7 +1300,8 @@ button {
 
 	.topbar-actions #login-btn,
 	.topbar-actions #logout-btn {
-		width: 40px;
+		min-width: 40px;
+		padding: 0px 4px;
 	}
 
 	.main {

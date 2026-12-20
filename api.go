@@ -52,7 +52,7 @@ type uploadResult struct {
 }
 
 func (server *Server) handleSession(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, server.session(server.authenticated(r)))
+	writeJSON(w, http.StatusOK, server.session(server.isAuthenticated(r)))
 }
 
 func (server *Server) session(authenticated bool) sessionResponse {
@@ -121,18 +121,13 @@ func (server *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (server *Server) handleList(w http.ResponseWriter, r *http.Request) {
-	if server.loginRequired(r) {
-		server.apiError(w, http.StatusUnauthorized, "sign in to list files")
-		return
-	}
-
 	urlPath := r.URL.Query().Get("dir")
 
 	if !server.requireDir(w, urlPath) {
 		return
 	}
 
-	if server.protectedPath(urlPath) && !server.authenticated(r) {
+	if server.needsLogin(r, urlPath) {
 		server.apiError(w, http.StatusUnauthorized, "sign in to list files")
 		return
 	}
@@ -434,24 +429,12 @@ func (server *Server) handleCopy(w http.ResponseWriter, r *http.Request) {
 }
 
 func (server *Server) checkWrite(w http.ResponseWriter, r *http.Request) bool {
-	if !server.authenticated(r) {
+	if !server.isAuthenticated(r) {
 		server.apiError(w, http.StatusUnauthorized, "sign in to manage files")
 		return false
 	}
 
 	return true
-}
-
-func (server *Server) authenticated(r *http.Request) bool {
-	if cookie, err := r.Cookie(sessionCookieName); err == nil && server.Sessions.valid(cookie.Value) {
-		return true
-	}
-
-	if username, password, ok := r.BasicAuth(); ok {
-		return server.checkCredentials(username, password)
-	}
-
-	return false
 }
 
 func (server *Server) checkCredentials(username string, password string) bool {
