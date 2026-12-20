@@ -502,10 +502,18 @@
 				}
 			});
 	}
+	// reloadIfUnauthorized reloads on 401 and reports whether it handled the error.
+	function reloadIfUnauthorized(error) {
+		if (error.status !== 401) {
+			return false;
+		}
+
+		window.location.reload();
+		return true;
+	}
 	// handleError shows an error toast or handles an expired session.
 	function handleError(error) {
-		if (error.status === 401) {
-			window.location.reload();
+		if (reloadIfUnauthorized(error)) {
 			return;
 		}
 
@@ -516,18 +524,21 @@
 		element.innerHTML = message ? "<p>" + esc(message) + "</p>" : "";
 	}
 	// send submits a JSON mutation, closes the dialog, and refreshes.
-	function send(url, body, message, errorElement) {
+	function send(url, body, message, errorElement, onSuccess) {
 		setFormError(errorElement, "");
 
 		api(url, { method: "POST", body: JSON.stringify(body) })
 			.then(function (result) {
+				if (onSuccess) {
+					onSuccess(result);
+				}
+
 				closeModal();
 				toast("success", typeof message === "function" ? message(result) : message);
 				return refresh();
 			})
 			.catch(function (error) {
-				if (error.status === 401) {
-					handleError(error);
+				if (reloadIfUnauthorized(error)) {
 					return;
 				}
 
@@ -1045,6 +1056,15 @@
 		openModal(loginFormMarkup(true));
 		bindLoginForm();
 	}
+	// requireLogin opens the login dialog and reports whether the action may continue.
+	function requireLogin() {
+		if (state.authenticated) {
+			return true;
+		}
+
+		openLogin();
+		return false;
+	}
 
 	// renderDialogPage renders a standalone centered dialog page.
 	function renderDialogPage(className, content) {
@@ -1101,8 +1121,7 @@
 
 	// openMkdir opens the new-folder dialog.
 	function openMkdir() {
-		if (!state.authenticated) {
-			openLogin();
+		if (!requireLogin()) {
 			return;
 		}
 
@@ -1164,8 +1183,7 @@
 	}
 	// openRename opens the rename dialog.
 	function openRename(entry) {
-		if (!state.authenticated) {
-			openLogin();
+		if (!requireLogin()) {
 			return;
 		}
 
@@ -1186,12 +1204,7 @@
 	}
 	// openTransfer opens the copy or move dialog.
 	function openTransfer(kind, names) {
-		if (!names.length) {
-			return;
-		}
-
-		if (!state.authenticated) {
-			openLogin();
+		if (!names.length || !requireLogin()) {
 			return;
 		}
 
@@ -1205,10 +1218,10 @@
 			value: state.path,
 			submit: copying ? "Copy" : "Move",
 			run: function (to, error) {
-				state.selection = {};
-				state.selecting = false;
-
-				send("/@next-index/api/" + kind, { from: state.path, to: to, names: names }, (copying ? "Copied " : "Moved ") + (single ? "\u201c" + names[0] + "\u201d" : names.length + " items"), error);
+				send("/@next-index/api/" + kind, { from: state.path, to: to, names: names }, (copying ? "Copied " : "Moved ") + (single ? "\u201c" + names[0] + "\u201d" : names.length + " items"), error, function () {
+					state.selection = {};
+					state.selecting = false;
+				});
 			}
 		});
 
@@ -1216,19 +1229,12 @@
 	}
 	// openDelete opens the delete confirmation dialog.
 	function openDelete(names) {
-		if (!names.length) {
-			return;
-		}
-
-		if (!state.authenticated) {
-			openLogin();
+		if (!names.length || !requireLogin()) {
 			return;
 		}
 
 		var single = names.length === 1;
-		var entry = single ? state.entries.filter(function (item) {
-			return item.name === names[0];
-		})[0] : null;
+		var entry = single ? findEntry(names[0]) : null;
 		var preview = names
 			.map(function (name) {
 				return '<div class="delete-name">' + esc(name) + "</div>";
@@ -1261,8 +1267,7 @@
 					return refresh();
 				})
 				.catch(function (error) {
-					if (error.status === 401) {
-						handleError(error);
+					if (reloadIfUnauthorized(error)) {
 						return;
 					}
 
@@ -1278,8 +1283,7 @@
 
 	// openUpload opens the upload dialog and wires file selection.
 	function openUpload() {
-		if (!state.authenticated) {
-			openLogin();
+		if (!requireLogin()) {
 			return;
 		}
 
@@ -1481,7 +1485,7 @@
 						}
 					})
 					.catch(function (error) {
-						if (error.cancelled) {
+						if (error.cancelled || reloadIfUnauthorized(error)) {
 							return;
 						}
 
