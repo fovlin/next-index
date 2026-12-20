@@ -23,7 +23,7 @@
 	--brand: #00488f;
 	--on-brand: #ffffff;
 	--page-w: 960px;
-	--page-pad: 24px;
+	--page-pad: 16px;
 	--row-h: 48px;
 	--action-w: 48px;
 	--select-w: 26px;
@@ -234,13 +234,15 @@ button {
 .topbar-actions {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 4px;
 	flex: 0 0 auto;
 	margin-left: auto;
 }
 
-.topbar-actions > .btn {
-	margin-left: 4px;
+.topbar-controls {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 }
 
 /* buttons */
@@ -1285,7 +1287,7 @@ button {
 
 	.topbar-actions #login-btn,
 	.topbar-actions #logout-btn {
-		padding: 8px;
+		width: 40px;
 	}
 
 	.main {
@@ -1294,7 +1296,7 @@ button {
 
 	.summary-actions,
 	.summary {
-		padding-right: 16px;
+		padding: 0px 16px;
 	}
 
 	.crumbs,

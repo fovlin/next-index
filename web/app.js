@@ -505,16 +505,7 @@
 	// handleError shows an error toast or handles an expired session.
 	function handleError(error) {
 		if (error.status === 401) {
-			state.authenticated = false;
-			state.username = "";
-
-			if (state.authRequired) {
-				window.location.reload();
-				return;
-			}
-
-			renderPage();
-			openLogin();
+			window.location.reload();
 			return;
 		}
 
@@ -591,8 +582,10 @@
 			'<span class="brand-version">v' + esc(state.version) + "</span>" +
 			"</a>" +
 			'<div class="topbar-actions">' +
+			'<div class="topbar-controls">' +
 			'<button class="icon-btn" id="refresh-btn" title="Refresh" aria-label="Refresh">' + icon("refresh") + "</button>" +
 			'<button class="icon-btn" id="theme-btn" title="Toggle theme" aria-label="Toggle theme">' + (currentTheme() === "dark" ? icon("sun") : icon("moon")) + "</button>" +
+			"</div>" +
 			authMarkup +
 			"</div>" +
 			"</div>";
@@ -1029,18 +1022,9 @@
 				method: "POST",
 				body: JSON.stringify({ username: username, password: password })
 			})
-				.then(function (result) {
-					state.authenticated = true;
-					state.username = result.username || username;
+				.then(function () {
 					closeModal();
-
-					if (state.loginRequired) {
-						window.location.replace(window.location);
-						return;
-					}
-
-					renderPage();
-					toast("success", "Signed in as " + state.username);
+					window.location.reload();
 				})
 				.catch(function (error) {
 					setFormError(errorElement, error.message);
@@ -1087,23 +1071,14 @@
 		});
 	}
 
-	// logout signs out and refreshes the page.
+	// logout signs out and reloads the current page.
 	function logout() {
 		api("/@next-index/api/logout", { method: "POST" })
 			.catch(function () {
 				return {};
 			})
 			.then(function () {
-				state.authenticated = false;
-				state.username = "";
-
-				if (state.authRequired) {
-					window.location.href = "/";
-					return;
-				}
-
-				renderPage();
-				toast("success", "Signed out.");
+				window.location.reload();
 			});
 	}
 	// dialogs
@@ -1733,7 +1708,7 @@
 	}
 
 	if (state) {
-		if (state.loginRequired && !state.authenticated) {
+		if (state.loginRequired) {
 			renderLoginScreen();
 			return;
 		}

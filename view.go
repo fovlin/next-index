@@ -32,7 +32,6 @@ type bootstrapData struct {
 	Entries       []Entry `json:"entries"`
 	Authenticated bool    `json:"authenticated"`
 	LoginRequired bool    `json:"loginRequired,omitempty"`
-	AuthRequired  bool    `json:"authRequired,omitempty"`
 	Username      string  `json:"username,omitempty"`
 	Version       string  `json:"version"`
 	MaxUploadMB   int64   `json:"maxUploadMB"`
@@ -56,7 +55,6 @@ func (server *Server) renderPage(w http.ResponseWriter, r *http.Request, list *l
 		Entries:       list.Entries,
 		Authenticated: authenticated,
 		LoginRequired: server.loginRequired(r),
-		AuthRequired:  server.authRequired(list.Path),
 		Version:       version,
 		MaxUploadMB:   server.Config.MaxUploadMB,
 		Now:           time.Now().Unix(),
