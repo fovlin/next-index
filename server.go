@@ -12,10 +12,12 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -44,6 +46,7 @@ type Server struct {
 	FsMutex          sync.Mutex
 	Quiet            bool
 	protectedFolders []string
+	Preloads         []string
 }
 
 func newServer(cfg Config, root string, assetDir string) (*Server, error) {
@@ -55,6 +58,10 @@ func newServer(cfg Config, root string, assetDir string) (*Server, error) {
 	assets, err := loadAssets(assetDir)
 	if err != nil {
 		return nil, fmt.Errorf("load assets: %w", err)
+	}
+
+	if err := addSiteStylesheet(assets); err != nil {
+		return nil, fmt.Errorf("build stylesheet: %w", err)
 	}
 
 	realRoot, err := filepath.EvalSymlinks(root)
@@ -82,6 +89,7 @@ func newServer(cfg Config, root string, assetDir string) (*Server, error) {
 		Limiter:          newLoginLimiter(5, 5*time.Minute),
 		Template:         pageTemplate,
 		protectedFolders: protected,
+		Preloads:         themePreloads(assets),
 	}, nil
 }
 
@@ -302,6 +310,88 @@ func loadAssets(assetDir string) (map[string]asset, error) {
 	})
 
 	return items, err
+}
+
+func addSiteStylesheet(items map[string]asset) error {
+	mainCSS, ok := items["main.css"]
+	if !ok {
+		return nil
+	}
+
+	themeCSS, ok := items["theme.css"]
+	if !ok {
+		return nil
+	}
+
+	body := make([]byte, 0, len(mainCSS.body)+1+len(themeCSS.body))
+	body = append(body, mainCSS.body...)
+	body = append(body, '\n')
+	body = append(body, themeCSS.body...)
+
+	return addAsset(items, "site.css", body)
+}
+
+var cssURLPattern = regexp.MustCompile(`url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)`)
+
+func themePreloads(items map[string]asset) []string {
+	themeCSS, ok := items["theme.css"]
+	if !ok {
+		return nil
+	}
+
+	seen := make(map[string]bool)
+
+	var preloads []string
+
+	for _, match := range cssURLPattern.FindAllSubmatch(themeCSS.body, -1) {
+		ref := ""
+		for _, group := range match[1:] {
+			if len(group) > 0 {
+				ref = string(group)
+				break
+			}
+		}
+
+		name, ok := assetNameFromRef(ref)
+		if !ok || seen[name] {
+			continue
+		}
+
+		item, ok := items[name]
+		if !ok || !strings.HasPrefix(item.contentType, "image/") {
+			continue
+		}
+
+		seen[name] = true
+		preloads = append(preloads, "/@next-index/assets/"+name)
+	}
+
+	return preloads
+}
+
+func assetNameFromRef(ref string) (string, bool) {
+	parsed, err := url.Parse(strings.TrimSpace(ref))
+	if err != nil || parsed.Scheme != "" || parsed.Host != "" || parsed.Path == "" {
+		return "", false
+	}
+
+	const prefix = "/@next-index/assets/"
+	pathPart := parsed.Path
+
+	if strings.HasPrefix(pathPart, "/") {
+		if !strings.HasPrefix(pathPart, prefix) {
+			return "", false
+		}
+
+		pathPart = strings.TrimPrefix(pathPart, prefix)
+	}
+
+	joined := path.Clean(path.Join(prefix, pathPart))
+	if !strings.HasPrefix(joined, prefix) || joined == strings.TrimSuffix(prefix, "/") {
+		return "", false
+	}
+
+	return strings.TrimPrefix(joined, prefix), true
 }
 
 func addAsset(items map[string]asset, name string, body []byte) error {

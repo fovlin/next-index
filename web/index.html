@@ -7,9 +7,9 @@
 <title>{{.Title}}</title>
 <link rel="icon" href="/@next-index/assets/favicon.ico" sizes="any">
 <link rel="icon" href="/@next-index/assets/favicon.svg" type="image/svg+xml">
-<script src="/@next-index/assets/init.js"></script>
-<link rel="stylesheet" href="/@next-index/assets/main.css">
-<link rel="stylesheet" href="/@next-index/assets/theme.css">
+{{range .Preloads}}<link rel="preload" as="image" href="{{.}}">
+{{end}}<script src="/@next-index/assets/init.js"></script>
+<link rel="stylesheet" href="/@next-index/assets/site.css">
 </head>
 <body>
 <div class="app">

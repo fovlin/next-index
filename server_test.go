@@ -613,7 +613,7 @@ func TestAssetOverridesAndExtraFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(assetDir, "theme.css"), []byte(":root { --bg: #123456; }\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(assetDir, "theme.css"), []byte(":root { --bg: #123456 url(\"./bg.png\"); }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -662,6 +662,14 @@ func TestAssetOverridesAndExtraFiles(t *testing.T) {
 
 	if body := fetch("/@next-index/assets/main.css"); strings.Contains(body, "should-not-appear") {
 		t.Fatal("workdir main.css should not override the embedded stylesheet")
+	}
+
+	if body := fetch("/@next-index/assets/site.css"); !strings.Contains(body, "#123456") {
+		t.Fatalf("site.css does not include the effective theme: %q", body)
+	}
+
+	if body := fetch("/"); !strings.Contains(body, `<link rel="preload" as="image" href="/@next-index/assets/bg.png">`) {
+		t.Fatalf("page does not preload theme images: %q", body)
 	}
 }
 
