@@ -19,7 +19,6 @@ const contentSecurityPolicy = "default-src 'self'; img-src 'self' data: blob:; m
 type pageData struct {
 	Title     string
 	Bootstrap template.JS
-	Preloads  []string
 }
 
 type pageError struct {
@@ -98,7 +97,6 @@ func (server *Server) renderDocument(w http.ResponseWriter, status int, data boo
 	page := pageData{
 		Title:     data.Title,
 		Bootstrap: template.JS(bootstrap),
-		Preloads:  server.Preloads,
 	}
 
 	var buffer bytes.Buffer
