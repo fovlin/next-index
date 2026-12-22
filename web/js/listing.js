@@ -123,6 +123,7 @@ import { topbar, footer, crumbsRoot, barRoot, summaryRoot, summaryActions, listi
 	function renderListing() {
 		var entries = visibleEntries();
 
+		listing.classList.toggle("viewing", !state.selecting);
 		listing.classList.toggle("selecting", state.selecting);
 
 		if (state.entries.length === 0) {
@@ -225,7 +226,7 @@ import { topbar, footer, crumbsRoot, barRoot, summaryRoot, summaryActions, listi
 			return "";
 		}
 
-		return '<button class="row-action" data-menu="' + esc(entry.name) + '" title="More" aria-label="More">' + icon("more") + "</button>";
+		return '<button class="row-action" data-menu="' + esc(entry.name) + '" aria-label="More">' + icon("more") + "</button>";
 	}
 
 	// renderFooter renders the auth status footer.

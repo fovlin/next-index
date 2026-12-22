@@ -409,9 +409,10 @@ button {
 	min-width: 0;
 }
 
-/* card + table */
+/* viewing + table */
 
-.card {
+.viewing,
+.selecting {
 	overflow: hidden;
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
@@ -507,11 +508,12 @@ button {
 	border-bottom: 0;
 }
 
-.table .row:not(.selected):has(.entry:hover) {
+.viewing .row:hover {
 	background: var(--surface-2);
 }
 
-.table .row.selected {
+.table .row.selected,
+.table .row.selected:hover {
 	background: var(--surface-3);
 }
 
@@ -629,10 +631,6 @@ button {
 	width: auto;
 	height: auto;
 	border-radius: 0;
-}
-
-.row .col-actions .row-action:hover {
-	background: var(--surface-3);
 }
 
 .selecting .row {
@@ -1305,7 +1303,8 @@ button {
 	}
 
 	.crumbs,
-	.card {
+	.viewing,
+	.selecting {
 		border-left: none;
 		border-right: none;
 		border-radius: 0;
