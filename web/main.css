@@ -443,7 +443,7 @@ button {
 }
 
 .table-head .th {
-	padding: 8px 10px;
+	padding: 8px 12px;
 	color: var(--faint);
 	font-size: var(--text-body);
 	font-weight: 500;
