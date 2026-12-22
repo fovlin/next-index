@@ -547,7 +547,7 @@ button {
 	align-items: center;
 	gap: 8px;
 	min-width: 0;
-	padding: 0 10px;
+	padding: 0 12px;
 }
 
 .entry-icon {
@@ -607,7 +607,7 @@ button {
 }
 
 .row .col-select {
-	padding-left: 10px;
+	padding-left: 12px;
 }
 
 .col-select input {
