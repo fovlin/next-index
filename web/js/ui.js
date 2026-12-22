@@ -1,4 +1,5 @@
 // ui.js contains escaping, formatting, toast and download helpers.
+import { icon } from "./icons.js";
 import { toastRoot } from "./dom.js";
 
 var LOCALE = "en-US";
