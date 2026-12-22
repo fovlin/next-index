@@ -3,7 +3,7 @@ import { state, selected, parentEntry, SORT_KEY, storageSet } from "./state.js";
 import { icon, iconButton, typeOf } from "./icons.js";
 import { esc, formatSize, formatDate } from "./ui.js";
 import { themeIcon } from "./theme.js";
-import { topbar, footer, crumbsRoot, barRoot, summaryRoot, summaryActions, listing } from "./dom.js";
+import { topbar, footer, crumbsRoot, barRoot, summaryRoot, listing } from "./dom.js";
 
 	// visibleEntries returns entries sorted with folders first.
 	function visibleEntries() {
@@ -69,8 +69,8 @@ import { topbar, footer, crumbsRoot, barRoot, summaryRoot, summaryActions, listi
 	// renderTopbar renders the brand, refresh, theme, and auth controls.
 	function renderTopbar() {
 		var authMarkup = state.authenticated
-			? '<button class="btn" id="logout-btn" title="Sign out" aria-label="Sign out">' + icon("logout") + "<span>Sign out</span></button>"
-			: '<button class="btn btn-primary" id="login-btn" title="Sign in" aria-label="Sign in">' + icon("login") + "<span>Sign in</span></button>";
+			? '<button class="icon-btn" id="menu-btn" type="button" title="Menu" aria-label="Menu" aria-haspopup="menu" aria-expanded="false" aria-controls="topbar-menu">' + icon("more") + "</button>"
+			: '<button class="icon-btn" id="login-btn" type="button" title="Sign in" aria-label="Sign in">' + icon("login") + "</button>";
 
 		topbar.innerHTML =
 			'<div class="topbar-inner">' +
@@ -80,43 +80,33 @@ import { topbar, footer, crumbsRoot, barRoot, summaryRoot, summaryActions, listi
 			'<span class="brand-version">v' + esc(state.version) + "</span>" +
 			"</a>" +
 			'<div class="topbar-actions">' +
-			'<div class="topbar-controls">' +
 			'<button class="icon-btn" id="refresh-btn" title="Refresh" aria-label="Refresh">' + icon("refresh") + "</button>" +
 			'<button class="icon-btn" id="theme-btn" title="Toggle theme" aria-label="Toggle theme">' + themeIcon() + "</button>" +
-			"</div>" +
 			authMarkup +
 			"</div>" +
 			"</div>";
 	}
 
-	// renderSummary renders the folder toolbar and batch selection bar.
+	// renderSummary renders the batch selection bar.
 	function renderSummary() {
 		barRoot.classList.toggle("selecting", state.selecting);
 
 		var names = selected();
-
-		var tools = state.authenticated
-			? iconButton("download-folder", "download", "Download folder") +
-				iconButton("mkdir", "folderPlus", "New folder") +
-				iconButton("toggle-selection", "select", "Select files", state.selecting ? "active" : "", ' aria-pressed="' + state.selecting + '"') +
-				iconButton("upload", "upload", "Upload files")
-			: "";
-
 		var batch = "";
 
 		if (state.selecting) {
-			batch = '<div class="batch">' +
+			batch =
+				'<div class="batch">' +
 				(names.length
 					? '<button class="btn btn-sm" data-action="batch-copy">' + icon("copy") + "<span>Copy</span></button>" +
 						'<button class="btn btn-sm" data-action="batch-move">' + icon("move") + "<span>Move</span></button>" +
 						'<button class="btn btn-sm" data-action="batch-delete">' + icon("trash") + "<span>Delete</span></button>"
-					: "<span>Select items</span>") +
+					: "") +
 				iconButton("toggle-selection", "x", "Done") +
 				"</div>";
 		}
 
 		summaryRoot.innerHTML = batch;
-		summaryActions.innerHTML = tools;
 	}
 
 	// renderListing renders the current listing or an empty state.
@@ -226,7 +216,7 @@ import { topbar, footer, crumbsRoot, barRoot, summaryRoot, summaryActions, listi
 			return "";
 		}
 
-		return '<button class="row-action" data-menu="' + esc(entry.name) + '" aria-label="More">' + icon("more") + "</button>";
+		return '<button class="row-action" data-menu="' + esc(entry.name) + '" aria-label="More" aria-haspopup="menu" aria-expanded="false">' + icon("more") + "</button>";
 	}
 
 	// renderFooter renders the auth status footer.

@@ -7,8 +7,109 @@ import { api, send } from "./api.js";
 import { topbar, footer, main } from "./dom.js";
 import { themeIcon, flipTheme, updateThemeButton } from "./theme.js";
 
+	var activeMenu = null;
+	var activeTrigger = null;
+
+	// menuItemsMarkup returns button markup for menu items.
+	function menuItemsMarkup(items, name) {
+		return items
+			.map(function (item) {
+				var danger = item[3] ? ' class="danger"' : "";
+				var nameAttr = name ? ' data-name="' + esc(name) + '"' : "";
+
+				return '<button type="button" role="menuitem" tabindex="-1" data-action="' + item[0] + '"' + nameAttr + danger + ">" + icon(item[1]) + "<span>" + item[2] + "</span></button>";
+			})
+			.join("");
+	}
+
+	// menuKeydown moves focus between items and handles Escape and Tab.
+	function menuKeydown(event) {
+		var items = Array.prototype.slice.call(activeMenu.querySelectorAll('[role="menuitem"]'));
+		var index = items.indexOf(document.activeElement);
+		var next = null;
+
+		if (event.key === "ArrowDown") {
+			next = items[(index + 1) % items.length];
+		} else if (event.key === "ArrowUp") {
+			next = items[(index - 1 + items.length) % items.length];
+		} else if (event.key === "Home") {
+			next = items[0];
+		} else if (event.key === "End") {
+			next = items[items.length - 1];
+		} else if (event.key === "Escape") {
+			event.preventDefault();
+			event.stopPropagation();
+			closeMenu(true);
+			return;
+		} else if (event.key === "Tab") {
+			var trigger = activeTrigger;
+			closeMenu();
+			if (trigger) {
+				trigger.focus();
+			}
+			return;
+		}
+
+		if (next) {
+			event.preventDefault();
+			next.focus();
+		}
+	}
+
+	// createMenu appends a menu and wires its keyboard navigation.
+	function createMenu(className, label, html) {
+		var menu = document.createElement("div");
+		menu.className = "menu " + className;
+		menu.setAttribute("role", "menu");
+		menu.setAttribute("aria-label", label);
+		menu.innerHTML = html;
+		menu.style.left = "0px";
+		menu.style.top = "0px";
+		menu.addEventListener("keydown", menuKeydown);
+		document.body.appendChild(menu);
+		return menu;
+	}
+
+	// placeMenu positions a menu next to its trigger inside the viewport.
+	function placeMenu(trigger, menu, alignRight) {
+		var rect = trigger.getBoundingClientRect();
+		var root = document.documentElement;
+		var scrollX = window.scrollX;
+		var scrollY = window.scrollY;
+		var gap = 6;
+		var margin = 8;
+		var width = menu.offsetWidth;
+		var height = menu.offsetHeight;
+		var minLeft = scrollX + margin;
+		var maxLeft = scrollX + root.clientWidth - width - margin;
+		var minTop = scrollY + margin;
+		var maxTop = scrollY + root.clientHeight - height - margin;
+		var left = alignRight ? rect.right + scrollX - width : rect.left + scrollX;
+		var top = rect.bottom + scrollY + gap;
+
+		if (top > maxTop) {
+			top = rect.top + scrollY - height - gap;
+		}
+
+		menu.style.left = Math.max(minLeft, Math.min(left, maxLeft)) + "px";
+		menu.style.top = Math.max(minTop, Math.min(top, maxTop)) + "px";
+	}
+
+	// openActiveMenu sets menu state and focuses the first or last item.
+	function openActiveMenu(trigger, menu, last) {
+		activeMenu = menu;
+		activeTrigger = trigger;
+		trigger.setAttribute("aria-expanded", "true");
+
+		var items = menu.querySelectorAll('[role="menuitem"]');
+
+		if (items.length) {
+			items[last ? items.length - 1 : 0].focus();
+		}
+	}
+
 	// openMenu opens and positions the row action menu.
-	function openMenu(button) {
+	function openMenu(button, last) {
 		var name = button.dataset.menu;
 		var entry = findEntry(name);
 
@@ -21,55 +122,73 @@ import { themeIcon, flipTheme, updateThemeButton } from "./theme.js";
 			return;
 		}
 
-		closeMenu();
-
-		var menu = document.createElement("div");
-
-		var items = [
-			["details", "info", "Details"],
-			["download", "download", "Download"],
-			["rename", "pencil", "Rename"],
-			["move", "move", "Move"],
-			["copy", "copy", "Copy"],
-			["delete", "trash", "Delete"]
-		];
-
-		menu.className = "menu";
-		menu.id = "row-menu";
-		menu.innerHTML = items
-			.map(function (item) {
-				var danger = item[0] === "delete" ? ' class="danger"' : "";
-
-				return '<button type="button" data-action="' + item[0] + '" data-name="' + esc(name) + '"' + danger + ">" + icon(item[1]) + "<span>" + item[2] + "</span></button>";
-			})
-			.join("");
-
-		document.body.appendChild(menu);
-
-		var rect = button.getBoundingClientRect();
-		var scrollX = window.scrollX;
-		var scrollY = window.scrollY;
-		var minLeft = scrollX + 8;
-		var minTop = scrollY + 8;
-		var maxLeft = scrollX + window.innerWidth - menu.offsetWidth - 8;
-		var maxTop = scrollY + window.innerHeight - menu.offsetHeight - 8;
-		var left = Math.min(rect.left + scrollX, maxLeft);
-		var top = rect.bottom + scrollY + 4;
-
-		if (top > maxTop) {
-			top = rect.top + scrollY - menu.offsetHeight - 4;
+		if (activeTrigger === button) {
+			closeMenu();
+			return;
 		}
 
-		menu.style.left = Math.max(minLeft, Math.min(left, maxLeft)) + "px";
-		menu.style.top = Math.max(minTop, Math.min(top, maxTop)) + "px";
+		closeMenu();
+
+		var menu = createMenu(
+			"row-menu",
+			"Actions for " + name,
+			menuItemsMarkup([
+				["details", "info", "Details"],
+				["download", "download", "Download"],
+				["rename", "pencil", "Rename"],
+				["move", "move", "Move"],
+				["copy", "copy", "Copy"],
+				["delete", "trash", "Delete", true]
+			], name)
+		);
+
+		placeMenu(button, menu, true);
+		openActiveMenu(button, menu, last);
 	}
 
-	// closeMenu removes the row action menu.
-	function closeMenu() {
-		var menu = document.getElementById("row-menu");
+	// openShellMenu toggles the topbar dropdown menu.
+	function openShellMenu(button, last) {
+		if (activeTrigger === button) {
+			closeMenu();
+			return;
+		}
 
-		if (menu) {
-			menu.remove();
+		closeMenu();
+
+		var selecting = state.selecting;
+		var menu = createMenu(
+			"topbar-menu",
+			"Menu",
+			menuItemsMarkup([
+				["download-folder", "download", "Download folder"],
+				["mkdir", "folderPlus", "New folder"],
+				["upload", "upload", "Upload files"],
+				["toggle-selection", selecting ? "x" : "select", selecting ? "Done" : "Select files"]
+			]) +
+			'<div class="topbar-menu-sep" role="separator"></div>' +
+			menuItemsMarkup([["logout", "logout", "Sign out", true]])
+		);
+
+		menu.id = "topbar-menu";
+		placeMenu(button, menu, true);
+		openActiveMenu(button, menu, last);
+	}
+
+	// closeMenu removes the active menu and optionally restores trigger focus.
+	function closeMenu(restoreFocus) {
+		if (activeMenu) {
+			activeMenu.remove();
+			activeMenu = null;
+		}
+
+		if (activeTrigger) {
+			activeTrigger.setAttribute("aria-expanded", "false");
+
+			if (restoreFocus) {
+				activeTrigger.focus();
+			}
+
+			activeTrigger = null;
 		}
 	}
 
@@ -429,4 +548,4 @@ import { themeIcon, flipTheme, updateThemeButton } from "./theme.js";
 		});
 	}
 
-export { openMenu, closeMenu, confirmLogout, openLogin, requireLogin, renderLoginPage, renderErrorPage, openMkdir, downloadEntry, openDetails, openRename, openTransfer, openDelete };
+export { openMenu, openShellMenu, closeMenu, confirmLogout, openLogin, requireLogin, renderLoginPage, renderErrorPage, openMkdir, downloadEntry, openDetails, openRename, openTransfer, openDelete };

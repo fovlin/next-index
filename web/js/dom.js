@@ -8,7 +8,6 @@ var modalRoot = document.getElementById("modal-root");
 main.innerHTML =
 	'<div class="bar">' +
 	'<nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>' +
-	'<div class="summary-actions" id="summary-actions"></div>' +
 	'<div class="summary" id="summary"></div>' +
 	"</div>" +
 	'<div class="card" id="listing"></div>';
@@ -16,7 +15,6 @@ main.innerHTML =
 var crumbsRoot = document.getElementById("crumbs");
 var barRoot = document.querySelector(".bar");
 var summaryRoot = document.getElementById("summary");
-var summaryActions = document.getElementById("summary-actions");
 var listing = document.getElementById("listing");
 
-export { topbar, main, footer, toastRoot, modalRoot, crumbsRoot, barRoot, summaryRoot, summaryActions, listing };
+export { topbar, main, footer, toastRoot, modalRoot, crumbsRoot, barRoot, summaryRoot, listing };

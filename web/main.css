@@ -24,6 +24,7 @@
 	--on-brand: #ffffff;
 	--page-w: 960px;
 	--page-pad: 16px;
+	--topbar-h: 48px;
 	--row-h: 48px;
 	--action-w: 48px;
 	--select-w: 26px;
@@ -61,7 +62,6 @@ html {
 body {
 	margin: 0;
 	min-height: 100%;
-	min-width: 320px;
 	background: var(--bg);
 	color: var(--text);
 	font-family: var(--font);
@@ -109,7 +109,7 @@ button {
 	align-items: center;
 	gap: 16px;
 	max-width: var(--page-w);
-	min-height: var(--row-h);
+	min-height: var(--topbar-h);
 	margin: 0 auto;
 	padding: 0 var(--page-pad);
 }
@@ -118,7 +118,7 @@ button {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	min-width: 0;
+	overflow: hidden;
 	color: var(--text);
 	text-decoration: none;
 }
@@ -140,6 +140,7 @@ button {
 .row-action svg,
 .menu button svg,
 .input-reveal svg {
+	flex: 0 0 auto;
 	width: 18px;
 	height: 18px;
 }
@@ -160,18 +161,28 @@ button {
 	white-space: nowrap;
 }
 
-.crumbs {
+.crumbs,
+.batch {
 	display: flex;
 	align-items: center;
-	flex: 1 1 200px;
-	gap: 1px;
-	min-width: 0;
 	padding: 4px 6px;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-sm);
 	background: var(--surface);
 	overflow-x: auto;
 	scrollbar-color: var(--border-strong) transparent;
+}
+
+.crumbs {
+	flex: 1 1 200px;
+	gap: 1px;
+}
+
+.batch {
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: 6px;
+	scrollbar-width: none;
 }
 
 .crumb {
@@ -218,26 +229,21 @@ button {
 .topbar-actions {
 	display: flex;
 	align-items: center;
+	justify-content: flex-end;
+	flex-wrap: wrap;
 	gap: 8px;
-	flex: 0 0 auto;
-	margin-left: auto;
-}
-
-.topbar-controls {
-	display: flex;
-	align-items: center;
-	gap: 8px;
+	flex: 1 1 auto;
 }
 
 /* buttons */
 
 .btn {
 	display: inline-flex;
+	flex: 0 0 auto;
 	align-items: center;
 	justify-content: center;
 	gap: 4px;
 	height: 36px;
-	min-width: 36px;
 	padding: 0 10px;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-sm);
@@ -291,6 +297,7 @@ button {
 
 .icon-btn {
 	display: inline-flex;
+	flex: 0 0 auto;
 	align-items: center;
 	justify-content: center;
 	width: 32px;
@@ -343,7 +350,7 @@ button {
 	width: 100%;
 	max-width: var(--page-w);
 	margin: 0 auto;
-	padding: 20px var(--page-pad) 48px;
+	padding: 12px var(--page-pad) 48px;
 }
 
 .bar {
@@ -358,7 +365,6 @@ button {
 	display: flex;
 	justify-content: flex-end;
 	margin-left: auto;
-	min-width: 0;
 	overflow: hidden;
 }
 
@@ -366,32 +372,26 @@ button {
 	display: none;
 }
 
-.summary-actions {
-	display: flex;
-	min-height: 40px;
-	align-items: center;
-	gap: 8px;
-	flex: 0 0 auto;
-	flex-wrap: nowrap;
-	white-space: nowrap;
-}
-
-.summary-actions:empty {
-	display: none;
-}
-
-.summary-actions .icon-btn {
-	width: var(--row-h);
-	border-color: var(--border);
-}
-
-.bar.selecting .summary-actions {
-	display: none;
-}
-
 .summary .batch {
 	flex: 0 1 auto;
-	min-width: 0;
+}
+
+.bar.selecting .crumbs {
+	display: none;
+}
+
+.batch > * {
+	flex: 0 0 auto;
+}
+
+.batch .btn-sm {
+	padding: 0 4px;
+}
+
+.batch .icon-btn {
+	width: 32px;
+	height: 32px;
+	padding: 0;
 }
 
 /* card + table */
@@ -507,7 +507,7 @@ button {
 .table .row-main {
 	grid-column: 1 / 4;
 	align-self: stretch;
-	min-width: 0;
+	overflow: hidden;
 }
 
 .selecting .row-main {
@@ -520,7 +520,7 @@ button {
 	align-items: center;
 	width: 100%;
 	height: 100%;
-	min-width: 0;
+	overflow: hidden;
 	color: var(--text);
 	text-decoration: none;
 }
@@ -534,7 +534,7 @@ button {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	min-width: 0;
+	overflow: hidden;
 	padding: 0 12px;
 }
 
@@ -558,7 +558,6 @@ button {
 
 .entry-name {
 	flex: 1;
-	min-width: 0;
 	overflow: hidden;
 	font-weight: 400;
 	white-space: nowrap;
@@ -634,10 +633,10 @@ button {
 	z-index: 60;
 	display: flex;
 	flex-direction: column;
-	min-width: 136px;
-	max-height: calc(100vh - 16px);
-	max-height: calc(100dvh - 16px);
-	overflow-y: auto;
+	max-width: 90vw;
+	max-height: 90vh;
+	max-height: 90dvh;
+	overflow: auto;
 	padding: 6px;
 	border: 1px solid var(--border-strong);
 	border-radius: var(--radius-md);
@@ -646,6 +645,7 @@ button {
 
 .menu button {
 	display: flex;
+	flex: 0 0 auto;
 	align-items: center;
 	gap: 8px;
 	padding: 8px 8px;
@@ -656,44 +656,28 @@ button {
 	font: inherit;
 	font-size: var(--text-body);
 	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
 	cursor: pointer;
 }
 
-.menu button:hover {
+.menu button:hover,
+.menu button:focus-visible {
 	background: var(--surface-3);
+}
+
+.menu button:focus-visible {
+	outline-offset: -2px;
 }
 
 .menu button.danger {
 	color: var(--red);
 }
 
-.batch {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	min-height: 40px;
-	padding: 0 4px 0 10px;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	background: var(--control-bg);
-	color: var(--muted);
-	font-size: var(--text-tiny);
-	overflow-x: auto;
-	scrollbar-width: none;
-}
-
-.batch > * {
-	flex: 0 0 auto;
-}
-
-.batch .btn-sm {
-	padding: 0 4px;
-}
-
-.batch .icon-btn {
-	width: 28px;
-	height: 28px;
-	padding: 0;
+.topbar-menu-sep {
+	height: 2px;
+	margin: 6px 0;
+	background: var(--border);
 }
 
 .empty {
@@ -751,14 +735,11 @@ button {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	min-width: 0;
 }
 
 .footer .mono {
-	overflow: hidden;
 	font-family: var(--mono);
-	white-space: nowrap;
-	text-overflow: ellipsis;
+	overflow-wrap: anywhere;
 }
 
 .status-dot {
@@ -875,6 +856,10 @@ button {
 	letter-spacing: 0.02em;
 }
 
+.login-brand span {
+	overflow-wrap: anywhere;
+}
+
 .dialog {
 	width: min(416px, 100%);
 	max-height: 90vh;
@@ -901,6 +886,7 @@ button {
 	margin: 12px 0px;
 	font-size: var(--text-large);
 	font-weight: 600;
+	overflow-wrap: anywhere;
 }
 
 .dialog .sub {
@@ -908,6 +894,7 @@ button {
 	color: var(--muted);
 	font-size: var(--text-small);
 	line-height: 1.55;
+	overflow-wrap: anywhere;
 }
 
 .dialog .sub b {
@@ -963,9 +950,13 @@ button {
 }
 
 .dialog-actions .btn {
-	flex: 1;
-	height: 44px;
-	min-width: 92px;
+	flex: 1 1 92px;
+	height: auto;
+	min-height: 44px;
+	padding: 6px 10px;
+	overflow: hidden;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .detail-list {
@@ -987,9 +978,10 @@ button {
 }
 
 .detail-list dd {
+	flex: 1 1 auto;
 	margin: 0;
-	min-width: 0;
 	word-break: break-all;
+	overflow-wrap: anywhere;
 }
 
 .detail-list .muted {
@@ -1010,9 +1002,7 @@ button {
 }
 
 .delete-name {
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
+	overflow-wrap: anywhere;
 	line-height: 1.75;
 }
 
@@ -1079,7 +1069,6 @@ button {
 
 .file-row .fname {
 	flex: 1;
-	min-width: 0;
 	overflow: hidden;
 	font-size: var(--text-small);
 	white-space: nowrap;
@@ -1088,7 +1077,6 @@ button {
 
 .file-row .fsize {
 	flex: 0 1 auto;
-	min-width: 0;
 	max-width: 50%;
 	overflow: hidden;
 	text-align: right;
@@ -1135,6 +1123,7 @@ button {
 
 .upload-meta {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	gap: 10px;
@@ -1238,17 +1227,8 @@ button {
 		height: 40px;
 	}
 
-	.topbar-actions > .btn {
-		height: 40px;
-	}
-
-	.table {
-		--size-col: 140px;
-		--time-col: 160px;
-	}
-
 	.main {
-		padding: 16px var(--page-pad) 36px;
+		padding: 8px var(--page-pad) 36px;
 	}
 
 	.footer {
@@ -1258,29 +1238,17 @@ button {
 	.crumbs {
 		flex: 1 0 100%;
 	}
-
-	.summary-actions {
-		margin-left: auto;
-	}
 }
 
 @media (max-width: 560px) {
-	.topbar-actions #login-btn span,
-	.topbar-actions #logout-btn span {
+	.brand-name {
 		display: none;
 	}
 
-	.topbar-actions #login-btn,
-	.topbar-actions #logout-btn {
-		min-width: 40px;
-		padding: 0px 4px;
-	}
-
 	.main {
-		padding: 16px 0;
+		padding: 8px 0;
 	}
 
-	.summary-actions,
 	.summary {
 		padding: 0px 16px;
 	}
@@ -1292,7 +1260,18 @@ button {
 		border-radius: 0;
 	}
 
-	/* Keep the size column in the grid (aria-colspan stays 3) but collapse it. */
+	.crumbs {
+		flex-wrap: wrap;
+	}
+
+	.crumbs .crumb,
+	.crumbs .crumb.current {
+		flex: 0 1 auto;
+		max-width: 100%;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
 	.table {
 		--size-col: 0;
 		--time-col: 140px;
@@ -1301,25 +1280,73 @@ button {
 	.table-head .col-size,
 	.entry .col-size {
 		visibility: hidden;
+		overflow: hidden;
 		padding: 0;
 	}
 
-	.batch .btn span {
-		display: none;
+	.file-row {
+		flex-wrap: wrap;
+		padding: 6px 8px;
 	}
 
-	.batch .btn-sm {
-		height: 36px;
+	.file-row .fname {
+		flex: 1 1 100%;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	.file-row .fsize {
+		flex: 1 1 auto;
+		max-width: 100%;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	.file-row .row-action {
+		flex: 0 0 auto;
+		margin-left: auto;
+	}
+
+	.file-row .file-progress {
+		flex: 1 1 100%;
 	}
 }
 
-@media (max-width: 420px) {
-	.brand-name {
-		display: none;
+@media (max-width: 320px) {
+	.overlay {
+		padding: 8px;
+	}
+
+	.dialog {
+		padding: 12px;
+	}
+
+	.dialog-page .app {
+		padding: 16px 8px;
+	}
+
+	.error-dialog {
+		padding: 24px 16px;
+	}
+
+	.detail-list > div {
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.detail-list dt {
+		flex: none;
 	}
 
 	.table {
-		--time-col: 120px;
+		--time-col: 0;
+	}
+
+	.table-head .col-time,
+	.entry .col-time {
+		visibility: hidden;
+		overflow: hidden;
+		padding: 0;
 	}
 }
 

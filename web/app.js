@@ -5,7 +5,7 @@ import { initTheme, toggleTheme } from "./js/theme.js";
 import { renderPage, toggleSelection, setSelected, toggleSelect, toggleSelectAll, toggleSort } from "./js/listing.js";
 import { refresh } from "./js/api.js";
 import { closeModal } from "./js/modal.js";
-import { openLogin, confirmLogout, openMkdir, openRename, openTransfer, openDelete, openDetails, openMenu, closeMenu, renderLoginPage, renderErrorPage, downloadEntry } from "./js/dialogs.js";
+import { openLogin, confirmLogout, openMkdir, openRename, openTransfer, openDelete, openDetails, openMenu, openShellMenu, closeMenu, renderLoginPage, renderErrorPage, downloadEntry } from "./js/dialogs.js";
 import { openUpload } from "./js/upload.js";
 import { topbar, barRoot, listing, modalRoot } from "./js/dom.js";
 
@@ -29,6 +29,7 @@ var shellActions = {
 		startDownload(window.location.href);
 	},
 	"toggle-selection": toggleSelection,
+	logout: confirmLogout,
 	"batch-copy": function () {
 		openTransfer("copy", selected());
 	},
@@ -100,8 +101,9 @@ function bindEvents() {
 			toggleTheme();
 		} else if (button.id === "login-btn") {
 			openLogin();
-		} else if (button.id === "logout-btn") {
-			confirmLogout();
+		} else if (button.id === "menu-btn") {
+			event.stopPropagation();
+			openShellMenu(button);
 		}
 	});
 
@@ -169,7 +171,7 @@ function bindEvents() {
 
 	document.addEventListener("keydown", function (event) {
 		if (event.key === "Escape") {
-			closeMenu();
+			closeMenu(true);
 
 			if (modalRoot.firstChild) {
 				closeModal();
@@ -182,6 +184,20 @@ function bindEvents() {
 			return;
 		}
 
+		var trigger = event.target.closest("#menu-btn, [data-menu]");
+
+		if (trigger && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+			event.preventDefault();
+
+			if (trigger.id === "menu-btn") {
+				openShellMenu(trigger, event.key === "ArrowUp");
+			} else {
+				openMenu(trigger, event.key === "ArrowUp");
+			}
+
+			return;
+		}
+
 		var target = event.target;
 		var tag = (target.tagName || "").toLowerCase();
 
@@ -189,7 +205,7 @@ function bindEvents() {
 			return;
 		}
 
-		if (modalRoot.firstChild || document.getElementById("row-menu")) {
+		if (modalRoot.firstChild || document.querySelector(".menu")) {
 			return;
 		}
 
@@ -201,17 +217,21 @@ function bindEvents() {
 	});
 
 	document.addEventListener("click", function (event) {
-		var item = event.target.closest("#row-menu [data-action]");
+		var item = event.target.closest(".menu [data-action]");
 
 		if (item) {
-			closeMenu();
+			closeMenu(true);
 			handleAction(item.dataset.action, item.dataset.name);
 			return;
 		}
 
-		if (!event.target.closest("#row-menu")) {
+		if (!event.target.closest(".menu")) {
 			closeMenu();
 		}
+	});
+
+	window.addEventListener("resize", function () {
+		closeMenu();
 	});
 }
 
