@@ -409,10 +409,9 @@ button {
 	min-width: 0;
 }
 
-/* viewing + table */
+/* card + table */
 
-.viewing,
-.selecting {
+.card {
 	overflow: hidden;
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
@@ -1303,8 +1302,7 @@ button {
 	}
 
 	.crumbs,
-	.viewing,
-	.selecting {
+	.card {
 		border-left: none;
 		border-right: none;
 		border-radius: 0;

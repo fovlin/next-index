@@ -11,7 +11,7 @@ main.innerHTML =
 	'<div class="summary-actions" id="summary-actions"></div>' +
 	'<div class="summary" id="summary"></div>' +
 	"</div>" +
-	'<div class="viewing" id="listing"></div>';
+	'<div class="card" id="listing"></div>';
 
 var crumbsRoot = document.getElementById("crumbs");
 var barRoot = document.querySelector(".bar");
