@@ -30,7 +30,7 @@
 	--radius: 12px;
 	--radius-md: 12px;
 	--radius-sm: 12px;
-	--radius-xs: 4px;
+	--radius-xs: 12px;
 	--font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
 	--text-large: 18px;
 	--text-body: 16px;
@@ -502,7 +502,7 @@ button {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	padding: 4px 8px 8px;
+	padding: 0px 4px;
 }
 
 .table .row {
