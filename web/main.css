@@ -152,7 +152,6 @@ button {
 .brand-mark svg,
 .btn svg,
 .icon-btn svg,
-.icon-btn.sm svg,
 .row-action svg,
 .menu button svg,
 .input-reveal svg {
@@ -340,6 +339,7 @@ button {
 .row-action:hover {
 	color: var(--text);
 }
+
 
 .icon-btn.sm {
 	width: 24px;
@@ -894,12 +894,6 @@ button {
 	letter-spacing: 0.02em;
 }
 
-.login-brand svg {
-	width: 18px;
-	height: 18px;
-	color: var(--accent);
-}
-
 .dialog {
 	width: min(416px, 100%);
 	max-height: 90vh;
@@ -1062,6 +1056,7 @@ button {
 .dropzone:hover {
 	border-color: var(--link);
 }
+
 
 .dropzone svg {
 	width: 20px;
@@ -1252,10 +1247,6 @@ button {
 }
 
 @media (max-width: 720px) {
-	:root {
-		--page-pad: 16px;
-	}
-
 	.topbar-inner {
 		flex-wrap: wrap;
 		gap: 0 8px;

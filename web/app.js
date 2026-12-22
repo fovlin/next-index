@@ -10,6 +10,34 @@
 		}
 	}
 
+	var THEME_KEY = "next-index-theme";
+	var SORT_KEY = "next-index-sort";
+
+	// storageGet reads a localStorage value without throwing.
+	function storageGet(key) {
+		try {
+			return localStorage.getItem(key);
+		} catch (error) {
+			return null;
+		}
+	}
+	// storageSet writes or, for null, removes a localStorage value.
+	function storageSet(key, value) {
+		try {
+			if (value === null) {
+				localStorage.removeItem(key);
+			} else {
+				localStorage.setItem(key, value);
+			}
+		} catch (error) {
+			/* ignore */
+		}
+	}
+	// themeValue returns a valid theme name or an empty string.
+	function themeValue(value) {
+		return value === "light" || value === "dark" ? value : "";
+	}
+
 	var state = readState();
 
 	var parameters = new URLSearchParams(window.location.search);
@@ -19,12 +47,7 @@
 	if (state) {
 		state.entries = Array.isArray(state.entries) ? state.entries : [];
 		state.crumbs = Array.isArray(state.crumbs) ? state.crumbs : [];
-		var storedTheme = localStorage.getItem("next-index-theme");
-		state.theme = storedTheme === "light" || storedTheme === "dark" ? storedTheme : "";
-
-		if (parameters.get("theme") === "light" || parameters.get("theme") === "dark") {
-			state.theme = parameters.get("theme");
-		}
+		state.theme = themeValue(parameters.get("theme")) || themeValue(storageGet(THEME_KEY));
 
 		state.sort = readSort();
 		state.uploads = [];
@@ -41,11 +64,11 @@
 		}
 
 		window.addEventListener("storage", function (event) {
-			if (event.key !== null && event.key !== "next-index-theme") {
+			if (event.key !== null && event.key !== THEME_KEY) {
 				return;
 			}
 
-			state.theme = event.newValue === "light" || event.newValue === "dark" ? event.newValue : "";
+			state.theme = themeValue(event.newValue);
 			syncTheme();
 		});
 	}
@@ -84,7 +107,6 @@
 		info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/>',
 		login: '<path d="M14 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-2"/><path d="M9 12h11"/><path d="m17 8 4 4-4 4"/>',
 		logout: '<path d="M10 8V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-2"/><path d="M15 12H4"/><path d="m7 8-4 4 4 4"/>',
-		lock: '<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
 		home: '<path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/>',
 		copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
 		move: '<path d="M3 12h11"/><path d="m10 8 4 4-4 4"/><path d="M17 4h4v16h-4"/>',
@@ -106,20 +128,20 @@
 		disk: ["iso", "img", "dmg", "vhd", "vhdx", "qcow2", "vmdk"]
 	};
 	var TYPE_ICONS = {
-		parent: ["parent", "icon-dir"],
-		dir: ["folder", "icon-dir"],
-		image: ["image", "icon-image"],
-		video: ["video", "icon-video"],
-		audio: ["audio", "icon-audio"],
-		archive: ["archive", "icon-archive"],
-		code: ["code", "icon-code"],
-		pdf: ["doc", "icon-pdf"],
-		doc: ["doc", "icon-doc"],
-		sheet: ["sheet", "icon-sheet"],
-		slide: ["slide", "icon-slide"],
-		font: ["font", "icon-font"],
-		disk: ["disk", "icon-disk"],
-		file: ["file", "icon-doc"]
+		parent: "parent",
+		dir: "folder",
+		image: "image",
+		video: "video",
+		audio: "audio",
+		archive: "archive",
+		code: "code",
+		pdf: "doc",
+		doc: "doc",
+		sheet: "sheet",
+		slide: "slide",
+		font: "font",
+		disk: "disk",
+		file: "file"
 	};
 	var topbar = document.getElementById("topbar");
 	var main = document.getElementById("main");
@@ -138,7 +160,7 @@
 	// readSort reads the saved sort key and direction from localStorage.
 	function readSort() {
 		try {
-			var parsed = JSON.parse(localStorage.getItem("next-index-sort"));
+			var parsed = JSON.parse(storageGet(SORT_KEY));
 
 			if (parsed && ["name", "size", "mod"].indexOf(parsed.key) !== -1 && (parsed.dir === 1 || parsed.dir === -1)) {
 				return parsed;
@@ -159,14 +181,24 @@
 		return "light";
 	}
 
-	// syncTheme re-applies the theme and refreshes the top bar.
-	function syncTheme() {
-		applyTheme();
-		renderTopbar();
-	}
 	// currentTheme returns the active theme, stored or system.
 	function currentTheme() {
 		return state.theme || systemTheme();
+	}
+	// themeIcon returns the icon for the next theme toggle.
+	function themeIcon() {
+		return icon(currentTheme() === "dark" ? "sun" : "moon");
+	}
+	// updateThemeButton updates theme buttons without replacing the top bar.
+	function updateThemeButton() {
+		document.querySelectorAll("#theme-btn, #login-theme").forEach(function (button) {
+			button.innerHTML = themeIcon();
+		});
+	}
+	// syncTheme re-applies the theme and refreshes the theme button.
+	function syncTheme() {
+		applyTheme();
+		updateThemeButton();
 	}
 
 	// applyTheme sets or clears data-theme on the root element.
@@ -217,10 +249,9 @@
 
 		return "file";
 	}
-	// typeOf returns the icon name and CSS class for an entry.
+	// typeOf returns the icon name for an entry.
 	function typeOf(entry) {
-		var group = groupOf(entry);
-		return TYPE_ICONS[group] || TYPE_ICONS.file;
+		return TYPE_ICONS[groupOf(entry)] || TYPE_ICONS.file;
 	}
 	// formatSize formats a byte count using binary units.
 	function formatSize(bytes) {
@@ -300,6 +331,10 @@
 		return state.entries.find(function (entry) {
 			return entry.name === name;
 		});
+	}
+	// parentEntry returns the parent entry unless this is the root folder.
+	function parentEntry() {
+		return state.parent && state.parent.name !== "/" ? state.parent : null;
 	}
 
 	// openMenu opens and positions the row action menu.
@@ -385,7 +420,7 @@
 		closeModal();
 
 		modalRoot.innerHTML =
-			'<div class="overlay" data-overlay><div class="dialog ' + (className || "") + '" role="dialog" aria-modal="true">' + html + "</div></div>";
+			'<div class="overlay"><div class="dialog ' + (className || "") + '" role="dialog" aria-modal="true">' + html + "</div></div>";
 
 		document.body.classList.add("modal-open");
 
@@ -435,7 +470,16 @@
 
 		form.addEventListener("submit", function (event) {
 			event.preventDefault();
-			options.run(input.value.trim(), errorElement);
+
+			var submitButton = form.querySelector('button[type="submit"]');
+			if (submitButton.disabled) {
+				return;
+			}
+
+			submitButton.disabled = true;
+			Promise.resolve(options.run(input.value.trim(), errorElement)).finally(function () {
+				submitButton.disabled = false;
+			});
 		});
 
 		return input;
@@ -521,16 +565,29 @@
 	}
 	// setFormError sets or clears a form error message.
 	function setFormError(element, message) {
+		if (!element) {
+			return;
+		}
+
 		element.innerHTML = message ? "<p>" + esc(message) + "</p>" : "";
 	}
 	// send submits a JSON mutation, closes the dialog, and refreshes.
-	function send(url, body, message, errorElement, onSuccess) {
-		setFormError(errorElement, "");
+	function send(url, body, message, options) {
+		options = options || {};
 
-		api(url, { method: "POST", body: JSON.stringify(body) })
+		setFormError(options.error, "");
+
+		if (options.button) {
+			options.button.disabled = true;
+			if (options.pending) {
+				options.button.textContent = options.pending;
+			}
+		}
+
+		return api(url, { method: "POST", body: JSON.stringify(body) })
 			.then(function (result) {
-				if (onSuccess) {
-					onSuccess(result);
+				if (options.onSuccess) {
+					options.onSuccess(result);
 				}
 
 				closeModal();
@@ -542,7 +599,18 @@
 					return;
 				}
 
-				setFormError(errorElement, error.message);
+				if (options.error) {
+					setFormError(options.error, error.message);
+				} else {
+					toast("error", error.message);
+				}
+
+				if (options.button) {
+					options.button.disabled = false;
+					if (options.idle) {
+						options.button.textContent = options.idle;
+					}
+				}
 			});
 	}
 
@@ -595,7 +663,7 @@
 			'<div class="topbar-actions">' +
 			'<div class="topbar-controls">' +
 			'<button class="icon-btn" id="refresh-btn" title="Refresh" aria-label="Refresh">' + icon("refresh") + "</button>" +
-			'<button class="icon-btn" id="theme-btn" title="Toggle theme" aria-label="Toggle theme">' + (currentTheme() === "dark" ? icon("sun") : icon("moon")) + "</button>" +
+			'<button class="icon-btn" id="theme-btn" title="Toggle theme" aria-label="Toggle theme">' + themeIcon() + "</button>" +
 			"</div>" +
 			authMarkup +
 			"</div>" +
@@ -657,7 +725,7 @@
 				"<h2>This folder is empty</h2>" +
 				"<p>Nothing here yet. Upload a file to get started.</p>" +
 				"<div>" +
-				(state.path === "/" ? "" : '<button class="btn" data-action="back">' + icon("parent") + "<span>Back</span></button>") +
+				(parentEntry() ? '<button class="btn" data-action="back">' + icon("parent") + "<span>Back</span></button>" : "") +
 				(state.authenticated
 					? '<button class="btn btn-primary" data-action="upload">' + icon("upload") + "<span>Upload files</span></button>"
 					: '<button class="btn btn-primary" data-action="login">' + icon("login") + "<span>Sign in to upload</span></button>") +
@@ -665,17 +733,7 @@
 			return;
 		}
 
-		if (entries.length === 0) {
-			listing.innerHTML =
-				'<div class="empty"><div class="empty-icon">' + icon("folder") + "</div>" +
-				"<h2>Empty folder</h2>" +
-				"<p>Nothing has been uploaded here yet.</p>" +
-				"</div>";
-			return;
-		}
-
 		listing.innerHTML = tableMarkup(entries);
-
 	}
 	// tableMarkup returns the table markup for the visible entries.
 	function tableMarkup(entries) {
@@ -693,7 +751,8 @@
 			);
 		}
 
-		var lastPage = state.parent.name === "/" ? "" : rowMarkup(state.parent);
+		var parent = parentEntry();
+		var lastPage = parent ? rowMarkup(parent) : "";
 		var rows = lastPage + entries.map(rowMarkup).join("");
 
 		return (
@@ -726,7 +785,8 @@
 	}
 	// rowMarkup returns one listing row as a link plus actions cell.
 	function rowMarkup(entry) {
-		var type = typeOf(entry);
+		var iconName = typeOf(entry);
+		var iconClass = entry.kind === "dir" || entry.kind === "parent" ? " icon-dir" : "";
 		var size = entry.kind === "file" ? formatSize(entry.size) : "—";
 		var link = state.selecting ? ["div", ""] : ["a", ' href="' + esc(entry.href) + '"'];
 
@@ -736,7 +796,7 @@
 			'<div class="row-main" role="cell" aria-colspan="3">' +
 			'<' + link[0] + ' class="entry"' + link[1] + '>' +
 			'<span class="entry-main">' +
-			'<span class="entry-icon ' + type[1] + '">' + icon(type[0]) + "</span>" +
+			'<span class="entry-icon' + iconClass + '">' + icon(iconName) + "</span>" +
 			'<span class="entry-name" title="' + esc(entry.name) + '">' + esc(entry.name) + "</span>" +
 			(entry.link ? '<span class="badge">link</span>' : "") +
 			"</span>" +
@@ -794,9 +854,17 @@
 	}
 	// actions
 
+	// startDownload appends the download flag and navigates to the target.
+	function startDownload(href) {
+		var url = new URL(href, window.location.href);
+		url.searchParams.set("download", "1");
+		window.location.href = url.href;
+	}
+
 	var shellActions = {
 		back: function () {
-			window.location.href = "../";
+			var parent = parentEntry();
+			window.location.href = parent ? parent.href : "/";
 		},
 		mkdir: function () {
 			openMkdir();
@@ -808,9 +876,7 @@
 			openLogin();
 		},
 		"download-folder": function () {
-			var url = new URL(window.location.href);
-			url.searchParams.set("download", "1");
-			window.location.href = url.href;
+			startDownload(window.location.href);
 		},
 		"toggle-selection": toggleSelection,
 		"batch-copy": function () {
@@ -942,7 +1008,7 @@
 			state.sort = { key: key, dir: key === "mod" ? -1 : 1 };
 		}
 
-		localStorage.setItem("next-index-sort", JSON.stringify(state.sort));
+		storageSet(SORT_KEY, JSON.stringify(state.sort));
 		renderListing();
 	}
 	// flipTheme toggles between light and dark, remembering the choice.
@@ -951,18 +1017,18 @@
 
 		if (next === systemTheme()) {
 			state.theme = "";
-			localStorage.removeItem("next-index-theme");
+			storageSet(THEME_KEY, null);
 		} else {
 			state.theme = next;
-			localStorage.setItem("next-index-theme", next);
+			storageSet(THEME_KEY, next);
 		}
 
 		applyTheme();
 	}
-	// toggleTheme toggles the theme and redraws the theme button.
+	// toggleTheme toggles the theme and updates the theme button.
 	function toggleTheme() {
 		flipTheme();
-		renderTopbar();
+		updateThemeButton();
 	}
 
 	// auth
@@ -984,7 +1050,7 @@
 			'<div class="form-error" id="login-error"></div>' +
 			'<div class="dialog-actions">' +
 			(closable ? '<button type="button" class="btn" data-close>Cancel</button>' : "") +
-			'<button type="submit" class="btn btn-primary login-submit" id="login-submit">Sign in</button></div>' +
+			'<button type="submit" class="btn btn-primary" id="login-submit">Sign in</button></div>' +
 			"</form>"
 		);
 	}
@@ -1079,7 +1145,7 @@
 		renderDialogPage(
 			"login-card",
 			'<button type="button" class="icon-btn login-theme" id="login-theme" title="Toggle theme" aria-label="Toggle theme">' +
-				(currentTheme() === "dark" ? icon("sun") : icon("moon")) +
+				themeIcon() +
 				"</button>" +
 				'<div class="login-brand"><img class="login-mark" src="/@next-index/assets/favicon.svg" alt="">' +
 				"<span>" + esc(state.site || "NEXT_INDEX") + "</span></div>" +
@@ -1092,7 +1158,7 @@
 
 		loginTheme.addEventListener("click", function () {
 			flipTheme();
-			loginTheme.innerHTML = currentTheme() === "dark" ? icon("sun") : icon("moon");
+			updateThemeButton();
 		});
 	}
 
@@ -1132,22 +1198,20 @@
 			placeholder: "untitled folder",
 			submit: "Create",
 			run: function (name, error) {
-				send("/@next-index/api/mkdir", { dir: state.path, name: name }, "Created folder \u201c" + name + "\u201d", error);
+				return send("/@next-index/api/mkdir", { dir: state.path, name: name }, "Created folder \u201c" + name + "\u201d", { error: error });
 			}
 		});
 	}
 	// downloadEntry starts a file or folder download.
 	function downloadEntry(entry) {
-		var url = new URL(entry.href, window.location.href);
-		url.searchParams.set("download", "1");
-		window.location.href = url.href;
+		startDownload(entry.href);
 	}
 	// openDetails opens the entry details dialog.
 	function openDetails(entry) {
 		var rows = [
 			["Name", esc(entry.name)],
-			["Kind", entry.kind === "dir" ? "Folder" : entry.ext ? entry.ext.toUpperCase() + " file" : "File"],
-			["Size", entry.kind === "dir" ? "-" : esc(formatSize(entry.size)) + " <span class=\"muted\">(" + entry.size + " bytes)</span>"],
+			["Kind", esc(entry.kind === "dir" ? "Folder" : entry.ext ? entry.ext.toUpperCase() + " file" : "File")],
+			["Size", entry.kind === "dir" ? "-" : esc(formatSize(entry.size)) + ' <span class="muted">(' + esc(entry.size) + " bytes)</span>"],
 			["Modified", esc(formatFull(entry.mod))],
 			["Location", esc(state.path + entry.name)]
 		];
@@ -1194,9 +1258,9 @@
 			value: entry.name,
 			submit: "Rename",
 			run: function (name, error) {
-				send("/@next-index/api/rename", { dir: state.path, from: entry.name, to: name }, function (result) {
+				return send("/@next-index/api/rename", { dir: state.path, from: entry.name, to: name }, function (result) {
 					return "Renamed to \u201c" + result.name + "\u201d";
-				}, error);
+				}, { error: error });
 			}
 		});
 
@@ -1218,9 +1282,12 @@
 			value: state.path,
 			submit: copying ? "Copy" : "Move",
 			run: function (to, error) {
-				send("/@next-index/api/" + kind, { from: state.path, to: to, names: names }, (copying ? "Copied " : "Moved ") + (single ? "\u201c" + names[0] + "\u201d" : names.length + " items"), error, function () {
-					state.selection = {};
-					state.selecting = false;
+				return send("/@next-index/api/" + kind, { from: state.path, to: to, names: names }, (copying ? "Copied " : "Moved ") + (single ? "\u201c" + names[0] + "\u201d" : names.length + " items"), {
+					error: error,
+					onSuccess: function () {
+						state.selection = {};
+						state.selecting = false;
+					}
 				});
 			}
 		});
@@ -1251,30 +1318,15 @@
 		);
 
 		document.getElementById("confirm-delete").addEventListener("click", function () {
-			var button = this;
-			button.disabled = true;
-			button.textContent = "Deleting\u2026";
-
-			api("/@next-index/api/delete", {
-				method: "POST",
-				body: JSON.stringify({ dir: state.path, names: names })
-			})
-				.then(function () {
-					closeModal();
+			send("/@next-index/api/delete", { dir: state.path, names: names }, single ? "Deleted \u201c" + names[0] + "\u201d" : "Deleted " + names.length + " items", {
+				button: this,
+				pending: "Deleting\u2026",
+				idle: "Delete",
+				onSuccess: function () {
 					state.selection = {};
 					state.selecting = false;
-					toast("success", single ? "Deleted \u201c" + names[0] + "\u201d" : "Deleted " + names.length + " items");
-					return refresh();
-				})
-				.catch(function (error) {
-					if (reloadIfUnauthorized(error)) {
-						return;
-					}
-
-					button.disabled = false;
-					button.textContent = "Delete";
-					toast("error", error.message);
-				});
+				}
+			});
 		});
 	}
 
@@ -1316,7 +1368,9 @@
 		var startButton = document.getElementById("start-upload");
 
 		dropzone.addEventListener("click", function () {
-			fileInput.click();
+			if (!state.uploading) {
+				fileInput.click();
+			}
 		});
 
 		fileInput.addEventListener("change", function () {
@@ -1327,7 +1381,7 @@
 		fileList.addEventListener("click", function (event) {
 			var removeButton = event.target.closest("[data-remove]");
 
-			if (!removeButton) {
+			if (!removeButton || state.uploading) {
 				return;
 			}
 
@@ -1399,7 +1453,7 @@
 					'<span class="fname" title="' + esc(label) + '">' + esc(label) + "</span>" +
 					'<span class="fsize">' + formatSize(item.size) + "</span>" +
 					'<div class="file-progress"><span></span></div>' +
-					'<button type="button" class="row-action" data-remove="' + index + '" title="Remove" aria-label="Remove">' + icon("x") + "</button>" +
+					'<button type="button" class="row-action" data-remove="' + index + '" title="Remove" aria-label="Remove"' + (state.uploading ? " disabled" : "") + ">" + icon("x") + "</button>" +
 					"</div>"
 				);
 			})
@@ -1425,6 +1479,14 @@
 		var startButton = document.getElementById("start-upload");
 		var overwriteCheckbox = document.getElementById("overwrite-checkbox");
 		var overwrite = overwriteCheckbox ? overwriteCheckbox.checked : false;
+		var fileInput = document.getElementById("file-input");
+
+		if (fileInput) {
+			fileInput.disabled = true;
+		}
+		if (overwriteCheckbox) {
+			overwriteCheckbox.disabled = true;
+		}
 
 		renderUploadFiles();
 
