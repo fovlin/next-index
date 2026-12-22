@@ -119,7 +119,6 @@ func (server *Server) handler() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /@next-index/assets/", server.serveAsset)
-	mux.HandleFunc("GET /favicon.ico", server.serveAsset)
 
 	mux.HandleFunc("GET /@next-index/api/session", server.handleSession)
 	mux.HandleFunc("POST /@next-index/api/login", server.handleLogin)
