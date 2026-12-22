@@ -498,13 +498,16 @@ button {
 	transform: rotate(180deg);
 }
 
-.table .row {
-	height: var(--row-h);
-	border-bottom: 1px solid var(--border);
+.table-body {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 4px 8px 8px;
 }
 
-.table .row:last-child {
-	border-bottom: 0;
+.table .row {
+	height: var(--row-h);
+	border-radius: var(--radius-xs);
 }
 
 .viewing .row:hover {
