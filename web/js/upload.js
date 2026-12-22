@@ -1,6 +1,6 @@
 // upload.js handles the upload queue and XHR progress.
 import { state } from "./state.js";
-import { icon } from "./icons.js";
+import { icon, closeButton } from "./icons.js";
 import { esc, formatSize, plural, toast } from "./ui.js";
 import { openModal, closeModal, setModalOnClose } from "./modal.js";
 import { requireLogin } from "./dialogs.js";
