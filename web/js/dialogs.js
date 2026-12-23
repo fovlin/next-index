@@ -70,29 +70,20 @@ import { themeIcon, flipTheme, updateThemeButton } from "./theme.js";
 		return menu;
 	}
 
-	// placeMenu positions a menu next to its trigger inside the viewport.
+	// placeMenu positions a menu next to its trigger.
 	function placeMenu(trigger, menu, alignRight) {
 		var rect = trigger.getBoundingClientRect();
-		var root = document.documentElement;
-		var scrollX = window.scrollX;
-		var scrollY = window.scrollY;
-		var gap = 6;
-		var margin = 8;
-		var width = menu.offsetWidth;
 		var height = menu.offsetHeight;
-		var minLeft = scrollX + margin;
-		var maxLeft = scrollX + root.clientWidth - width - margin;
-		var minTop = scrollY + margin;
-		var maxTop = scrollY + root.clientHeight - height - margin;
-		var left = alignRight ? rect.right + scrollX - width : rect.left + scrollX;
-		var top = rect.bottom + scrollY + gap;
+		var scrollY = window.scrollY;
+		var left = (alignRight ? rect.right - menu.offsetWidth : rect.left) + window.scrollX;
+		var top = rect.bottom + scrollY + 6;
 
-		if (top > maxTop) {
-			top = rect.top + scrollY - height - gap;
+		if (top > scrollY + document.documentElement.clientHeight - height - 8) {
+			top = rect.top + scrollY - height - 6;
 		}
 
-		menu.style.left = Math.max(minLeft, Math.min(left, maxLeft)) + "px";
-		menu.style.top = Math.max(minTop, Math.min(top, maxTop)) + "px";
+		menu.style.left = left + "px";
+		menu.style.top = top + "px";
 	}
 
 	// openActiveMenu sets menu state and focuses the first or last item.
