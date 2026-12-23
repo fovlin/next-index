@@ -3,6 +3,39 @@
 All notable changes to NEXT_INDEX are documented here. The project follows
 [Semantic Versioning](https://semver.org/).
 
+## 1.1.0 - 2026-12-23
+
+### Added
+
+- Working directory mode (`-d/--dir`) and `init` command generating
+  `config.json`, `public/`, `web/theme.css` and `web/favicon.svg`.
+- Editable theme variables and favicon, with extra `web/` assets served under
+  `/@next-index/assets/`.
+- `encrypted_folders` for paths that always require sign-in.
+- Topbar dropdown menu for folder actions, selection mode and sign out.
+- Accessible menus with arrow/Home/End/Escape/Tab keyboard handling, ARIA
+  attributes, focus restoration, vertical flip and viewport size limits.
+- 320px responsive layout without `min-width`: topbar/breadcrumb wrapping,
+  progressive Size/Modified column hiding, wrapping dialogs and upload rows.
+
+### Changed
+
+- Split the frontend into native ES modules (`app.js` + `web/js/*.js`) with no
+  bundler.
+- Selection mode replaces breadcrumbs with a right-aligned batch bar matching
+  the breadcrumb container style; removed the old summary toolbar.
+- Standard scrollbar styling without browser-specific CSS prefixes.
+- Row spacing and radii refined; action buttons and icons no longer shrink or
+  clip; dialog buttons wrap on narrow screens.
+- Synced all 38 theme variables between `main.css` and `theme.css`.
+
+### Fixed
+
+- Missing module imports that broke upload/dialog buttons and prevented the
+  listing from refreshing after mutations.
+- Logout on protected paths and file-operation race/overwrite handling.
+- Cross-origin handling now follows the configured `allow_origin`.
+
 ## 1.0.4 - 2026-11-12
 
 ### Added

@@ -10,7 +10,7 @@ import (
 	"acovia.net/record"
 )
 
-const version = "1.0.5"
+const version = "1.1.0"
 
 type cliOptions struct {
 	command string
