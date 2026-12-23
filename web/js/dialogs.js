@@ -160,10 +160,10 @@ import { themeIcon, flipTheme, updateThemeButton } from "./theme.js";
 			"topbar-menu",
 			"Menu",
 			menuItemsMarkup([
-				["download-folder", "download", "Download folder"],
+				["download-folder", "download", "Download"],
 				["mkdir", "folderPlus", "New folder"],
-				["upload", "upload", "Upload files"],
-				["toggle-selection", selecting ? "x" : "select", selecting ? "Done" : "Select files"]
+				["upload", "upload", "Upload"],
+				["toggle-selection", selecting ? "x" : "select", selecting ? "Done" : "Select"]
 			]) +
 			'<div class="topbar-menu-sep" role="separator"></div>' +
 			menuItemsMarkup([["logout", "logout", "Sign out", true]])
